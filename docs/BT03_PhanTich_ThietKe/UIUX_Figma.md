@@ -11,7 +11,7 @@
 
 | Hạng mục | Giá trị |
 |---|---|
-| Link Figma | **Chưa có.** Trong repo chưa có file hoặc link Figma nào. TV3 cần tạo rồi dán link vào đây. |
+| Link Figma | [TV3 cần tạo rồi dán link vào đây.](https://www.figma.com/design/Y0XLDgye2U6tkhhIbFC51d/EngKid6-%E2%80%93-UI-UX--Nh%C3%B3m-02-QLDA-CNTT-?node-id=2-2&p=f&t=DDy5idUpY6TrZ7W9-0) |
 | Thay thế hiện có | Prototype HTML: `A_PROJECT_MANAGEMENT_DOCUMENTATION/07_Tai_lieu_ky_thuat/design/prototype/index.html` (mở bằng trình duyệt). Ứng dụng chạy thật: `npm start` tại gốc repo, mở http://127.0.0.1:4100/ |
 | Việc cần làm | WBS 1.3.5 yêu cầu "Prototype Figma chạy được luồng chính; giáo viên thử và phản hồi". Cần dựng trên Figma theo mục 3–4 dưới đây. |
 
