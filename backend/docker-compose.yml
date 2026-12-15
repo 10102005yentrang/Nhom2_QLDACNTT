@@ -1,0 +1,28 @@
+# MySQL 8.4 cho môi trường phát triển.
+# Chạy:     docker compose up -d        (trong thư mục backend/)
+# Làm lại:  docker compose down -v && docker compose up -d
+#           (schema.sql chỉ tự chạy khi volume còn trống; -v xóa toàn bộ dữ liệu)
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: english6-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: english6
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      TZ: UTC
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mysql_data:
