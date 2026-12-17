@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinguaFlow — Prototype giao diện v0.1</title>
+<style>
+  :root{
+    --ink:#1F2A44; --ink-soft:#4A5672; --paper:#FFFBF4; --card:#FFFFFF;
+    --teal:#0F766E; --teal-d:#0B5952; --sun:#F4B740; --coral:#E2674F; --leaf:#2F9E62;
+    --sky:#E7F3F1; --line:#E6DED1; --r:14px;
+    --font:"Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);color:var(--ink);background:var(--paper);font-size:16px;line-height:1.5}
+  header.top{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .logo{font-weight:800;font-size:20px;letter-spacing:-.3px}
+  .logo b{color:var(--teal)}
+  .proto{font-size:12px;color:var(--ink-soft);border:1px dashed var(--line);padding:2px 8px;border-radius:999px}
+  nav.tabs{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  nav.tabs button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;min-height:40px}
+  nav.tabs button[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+  main{max-width:1080px;margin:0 auto;padding:24px}
+  section.view{display:none} section.view.on{display:block}
+  h1{font-size:28px;margin:0 0 4px} h2{font-size:20px;margin:0 0 12px}
+  .muted{color:var(--ink-soft)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+  .row{display:flex;gap:16px;flex-wrap:wrap}
+  .btn{font:inherit;font-weight:600;border:0;border-radius:12px;padding:12px 18px;min-height:44px;cursor:pointer}
+  .btn.primary{background:var(--teal);color:#fff} .btn.primary:hover{background:var(--teal-d)}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--sky);color:var(--teal-d)}
+  .chip.sun{background:#FDF0D3;color:#7A5300} .chip.draft{background:#EEE9FF;color:#4B3A9A} .chip.pub{background:#DDF3E6;color:#1E6B42} .chip.arch{background:#EEE;color:#555}
+
+  /* Student map */
+  .hello{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+  .review{display:flex;align-items:center;gap:16px;background:#FDF0D3;border:1px solid #F2DDA8;border-radius:var(--r);padding:14px 18px}
+  .map{position:relative;padding:28px 8px 8px;overflow-x:auto}
+  .path{display:flex;gap:0;align-items:center;min-width:900px}
+  .station{display:flex;flex-direction:column;align-items:center;width:120px;text-align:center;position:relative}
+  .station .dot{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:20px;border:3px solid var(--line);background:var(--card)}
+  .station.done .dot{background:var(--leaf);border-color:var(--leaf);color:#fff}
+  .station.cur .dot{background:var(--sun);border-color:#D99A1E;color:var(--ink);box-shadow:0 0 0 6px #FBE7B6}
+  .station.lock .dot{color:#B8AE9D}
+  .station .t{font-size:13px;margin-top:8px;color:var(--ink-soft);min-height:38px}
+  .station.cur .t{color:var(--ink);font-weight:700}
+  .station.done .dot{box-shadow:0 0 0 6px #DDF3E6}
+  .station.cur .dot{animation:chapterPulse 1.8s ease-in-out infinite}
+  .station.lock{opacity:.62}
+  @keyframes chapterPulse{0%,100%{box-shadow:0 0 0 6px #FBE7B6}50%{box-shadow:0 0 0 11px #FBE7B6}}
+  .link{flex:1;height:4px;background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 14px);min-width:20px;margin-bottom:46px}
+  .link.done{background:var(--leaf)}
+  .continue{margin-top:20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  .bar{height:10px;background:#EFE8DC;border-radius:999px;overflow:hidden;width:220px}.bar i{display:block;height:100%;background:var(--teal)}
+
+  /* Quiz */
+  .quiz{display:grid;grid-template-columns:1.25fr 1fr;gap:20px}
+  @media (max-width:860px){.quiz{grid-template-columns:1fr}}
+  .qhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .dots{display:flex;gap:6px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--teal)}
+  .qtext{font-size:22px;font-weight:600;margin:8px 0 16px}
+  .ans{width:100%;font:inherit;font-size:20px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;background:var(--paper)}
+  .ans:focus{outline:none;border-color:var(--teal)}
+  .feedback{margin-top:12px;padding:12px 14px;border-radius:12px;display:none}
+  .feedback.ok{display:block;background:#DDF3E6;color:#1E6B42}.feedback.no{display:block;background:#FCE6E1;color:#8E3322}
+  .tutor{background:var(--sky);border:1px solid #CBE5E1;border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:12px}
+  .tutor .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .bubble{background:#fff;border-radius:12px;padding:14px;min-height:96px;border:1px solid #D7ECE8}
+  .bubble.think{color:var(--ink-soft)}
+  .ladder{display:flex;gap:6px}.ladder span{flex:1;height:6px;border-radius:999px;background:#CBE5E1}.ladder span.on{background:var(--teal)}
+  .src{font-size:12px;color:var(--ink-soft);text-align:right}
+  .proactive{background:#FFF;border:2px dashed var(--sun);border-radius:12px;padding:12px;display:none}
+  .proactive.on{display:block}
+  .switch{display:flex;align-items:center;gap:8px;font-size:14px}
+  .switch input{width:40px;height:22px}
+
+  /* Heatmap */
+  table{border-collapse:collapse;width:100%}
+  th,td{padding:10px;border-bottom:1px solid var(--line);text-align:center;font-size:15px}
+  th:first-child,td:first-child{text-align:left}
+  td.h{font-weight:700;border-radius:8px;cursor:pointer}
+  .lg{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink-soft);margin-top:12px;flex-wrap:wrap}
+  .lg i{width:22px;height:14px;border-radius:4px;display:inline-block}
+  .insight{margin-top:16px;padding:14px;border-left:4px solid var(--coral);background:#FFF4F1;border-radius:8px}
+
+  /* Admin */
+  .warn{margin-top:12px;font-size:14px;color:#7A5300;background:#FDF0D3;padding:10px 14px;border-radius:10px}
+  .log{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#1F2A44;color:#E6F1EF;border-radius:12px;padding:14px;margin-top:12px;min-height:60px;white-space:pre-wrap}
+
+  /* Versions */
+  .ladderv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .step{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
+  .step b{display:block;font-size:18px}
+  .step.mvp{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+  .step.future{background:repeating-linear-gradient(135deg,#FFF 0 10px,#FBF7EF 10px 20px)}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .metric{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--paper)}
+  .metric b{display:block;font-size:26px;color:var(--teal)}
+  .metric span{font-size:14px;color:var(--ink-soft)}
+  .map-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;color:var(--ink-soft);font-size:13px}
+  .progress-summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:12px 14px;background:var(--sky);border:1px solid #CBE5E1;border-radius:12px;color:var(--teal-d)}
+  .progress-mini{height:8px;background:#CBE5E1;border-radius:999px;overflow:hidden;min-width:180px;flex:1;max-width:360px}.progress-mini i{display:block;height:100%;background:var(--teal);border-radius:999px;transition:width .25s ease}
+  .term-picker{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .term-picker select{font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:8px 10px;min-height:40px}
+  footer{max-width:1080px;margin:0 auto;padding:12px 24px 40px;font-size:13px;color:var(--ink-soft)}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  @media (max-width:760px){.grid3{grid-template-columns:1fr}.top{align-items:flex-start}.top nav.tabs{margin-left:0}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">Lingua<b>Flow</b></div>
+  <span class="proto">Prototype UX-002 · v0.1 · dữ liệu giả</span>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-v="student">Học sinh</button>
+    <button role="tab" aria-selected="false" data-v="quiz">Làm bài + AI Tutor</button>
+    <button role="tab" aria-selected="false" data-v="teacher">Giáo viên</button>
+    <button role="tab" aria-selected="false" data-v="parent">Phụ huynh</button>
+    <button role="tab" aria-selected="false" data-v="admin">Admin · Phiên bản</button>
+    <button role="tab" aria-selected="false" data-v="roadmap">Lộ trình nâng cấp</button>
+  </nav>
+</header>
+
+<main>
+<!-- ============ HỌC SINH ============ -->
+<section class="view on" id="v-student">
+  <div class="hello">
+    <div><h1>Chào Minh! 👋</h1><div class="muted">Lớp 6A · Global Success 6 · phiên bản học liệu A</div><span class="chip" id="termBadge">Học kỳ I · Tập 1</span></div>
+    <label class="term-picker" for="termSelect">Giai đoạn học
+      <select id="termSelect" aria-label="Chọn học kỳ">
+        <option value="SEMESTER_1">Học kỳ I · Tập 1</option>
+        <option value="SEMESTER_2">Học kỳ II · Tập 2</option>
+      </select>
+    </label>
+    <span class="chip sun">🔥 Cả lớp 6A giữ chuỗi 12 ngày</span>
+  </div>
+  <div class="review">
+    <div style="font-size:28px">📚</div>
+    <div style="flex:1"><b>Hôm nay em cần ôn 6 từ</b><div class="muted">Khoảng 5 phút · uniform, compass, homework…</div></div>
+    <button class="btn primary">Ôn ngay</button>
+  </div>
+  <div class="card" style="margin-top:20px">
+    <div class="row" style="justify-content:space-between;align-items:end">
+      <div>
+        <h2>Chọn chương em muốn học</h2>
+        <div class="muted">Em có thể tự chọn Unit trong học kỳ hiện tại.</div>
+      </div>
+      <div class="row" style="align-items:end">
+        <label class="term-picker" for="chapterSelect">Chương / Unit
+          <select id="chapterSelect" aria-label="Chọn chương học"></select>
+        </label>
+        <button class="btn primary" id="startChapter">Học chương này →</button>
+      </div>
+    </div>
+    <div class="muted" id="chapterSelectionStatus" role="status" style="margin-top:12px">Đang chọn Unit 2 · My House · câu hỏi minh họa</div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px">
+      <span class="muted" id="progressPersistenceStatus">Tiến độ demo được lưu trên trình duyệt này.</span>
+      <button class="btn ghost" id="resetProgress" type="button">Đặt lại tiến độ demo</button>
+    </div>
+  </div>
+  <div class="card map" style="margin-top:20px">
+    <h2>Bản đồ “Ngôi trường mới”</h2>
+    <div class="path" id="path"></div>
+    <div class="map-legend" id="progressLegend" role="status">✓ Đã hoàn thành · 💡 Đang học (đèn sáng) · 🔒 Chưa mở khóa</div>
+    <div class="progress-summary" role="status"><b id="studentProgressSummary">Đã hoàn thành 1/8 chặng</b><div class="progress-mini" aria-hidden="true"><i id="studentProgressBar" style="width:13%"></i></div></div>
+  </div>
+  <div class="card continue">
+    <div><div class="muted">Đang học</div><b>Unit 2 · My House — A Closer Look 2</b></div>
+    <div class="bar" aria-label="60%"><i style="width:60%"></i></div>
+    <button class="btn primary" data-go="quiz">Học tiếp →</button>
+  </div>
+</section>
+
+<!-- ============ QUIZ + AI ============ -->
+<section class="view" id="v-quiz">
+  <div class="quiz">
+    <div class="card">
+      <div class="qhead">
+        <div><b id="quizUnitLabel">Unit 1 · Quiz: Present simple</b><div class="muted" id="quizProgress">Câu 1/3</div></div>
+        <div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="qtext">My teacher ___ (watch) the news every evening.</div>
+      <input class="ans" id="ans" placeholder="Nhập đáp án…" autocomplete="off">
+      <div class="feedback" id="fb"></div>
+      <div class="row" style="margin-top:16px;justify-content:space-between">
+        <button class="btn ghost" id="check">Kiểm tra (mô phỏng chấm ở Backend)</button>
+        <button class="btn primary" id="submit">Nộp bài</button>
+        <button class="btn ghost" id="nextQuestion" disabled>Câu tiếp theo →</button>
+      </div>
+      <div class="proactive" id="pro">
+        <b>Có vẻ phần “-s/-es” hơi khó nhỉ?</b> Em sai 2 lần ở cùng điểm kiến thức này.
+        <div style="margin-top:8px"><button class="btn primary" id="openHint">Nhờ gia sư gợi ý</button></div>
+      </div>
+      <p class="muted" style="font-size:13px;margin-top:16px">Frontend chỉ gửi câu trả lời. Đúng/sai do Backend quyết định (ADR-003).</p>
+    </div>
+
+    <aside class="tutor" aria-live="polite">
+      <div class="hd">
+        <b>🤖 Gia sư LinguaFlow</b>
+        <span class="chip">Kiến thức: Hiện tại đơn (-s/-es)</span>
+      </div>
+      <div class="ladder" title="Thang gợi ý"><span id="l1"></span><span id="l2"></span><span id="l3"></span></div>
+      <div class="bubble" id="bubble">Khi cần, bấm <b>Gợi ý 1</b>. Gia sư sẽ đặt câu hỏi để em tự tìm ra quy tắc. Gia sư <b>không biết đáp án</b> khi em chưa nộp bài.</div>
+      <div class="row">
+        <button class="btn primary" id="h1">💡 Gợi ý 1 (−1 XP)</button>
+        <button class="btn ghost" id="h2" disabled>Gợi ý 2 (−2 XP)</button>
+        <button class="btn ghost" id="h3" disabled title="Nộp bài để mở">🔒 Giải thích đầy đủ</button>
+      </div>
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <label class="switch"><input type="checkbox" id="aiOn" checked> AI đang bật (Admin)</label>
+        <span>👍 👎</span>
+      </div>
+      <div class="src" id="src">Nguồn: AI gợi ý · không có đáp án</div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ GIÁO VIÊN ============ -->
+<section class="view" id="v-teacher">
+  <div class="hello">
+    <div><h1>Lớp 6A — Unit 1</h1><div class="muted">32 học sinh · phiên bản học liệu A · cập nhật 5 phút trước</div></div>
+    <div class="row"><span class="chip">Hoàn thành Quiz: 27/32</span><span class="chip sun">Điểm TB: 7,6</span></div>
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <h2>Heatmap điểm kiến thức (tỷ lệ trả lời đúng)</h2>
+    <table id="heat"></table>
+    <div class="lg">
+      <span><i style="background:#F6C8BD"></i> &lt;50%</span><span><i style="background:#FBE0B0"></i> 50–69%</span>
+      <span><i style="background:#DCEFD9"></i> 70–84%</span><span><i style="background:#A9DDB9"></i> ≥85%</span>
+      <span>· Ô có số để không phụ thuộc màu</span>
+    </div>
+    <div class="insight" id="insight"><b>Gợi ý cho giáo viên:</b> cả lớp yếu nhất ở <b>-s/-es (48%)</b>. Lỗi phổ biến: “watchs”, “gos”. Bấm vào một ô để xem câu sai.</div>
+  </div>
+</section>
+
+<!-- ============ PHỤ HUYNH ============ -->
+<section class="view" id="v-parent">
+  <div class="hello">
+    <div><h1>Dashboard phụ huynh</h1><div class="muted">Chỉ hiển thị dữ liệu của học sinh có liên kết được nhà trường xác minh</div></div>
+    <span class="chip pub" id="parentLinkStatus">Liên kết ACTIVE</span>
+  </div>
+  <div class="card" style="margin-bottom:20px">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div><b>Người học được liên kết</b><div class="muted">Minh · lớp 6A · Global Success 6</div></div>
+      <div class="row"><button class="btn ghost" id="parentRequestRevoke">Yêu cầu thu hồi</button><button class="btn primary" id="parentSimulateRevoke">Mô phỏng nhà trường thu hồi</button></div>
+    </div>
+    <div class="log" id="parentLog" style="margin-top:14px">› Liên kết được xác minh bởi nhà trường · audit event đã ghi</div>
+  </div>
+  <div class="card" id="parentData">
+    <h2>Tiến độ tổng hợp</h2>
+    <div class="grid3">
+      <div class="metric"><b id="parentCompletion">0%</b><span>Hoàn thành chương trình</span></div>
+      <div class="metric"><b id="parentLessons">1/16</b><span>Chương đã hoàn thành</span></div>
+      <div class="metric"><b id="parentAverage">7,6</b><span>Điểm trung bình</span></div>
+    </div>
+    <div class="insight" style="margin-top:16px"><b>Gợi ý đồng hành:</b> Minh cần luyện thêm điểm kiến thức <b>-s/-es</b>. Dashboard không hiển thị câu trả lời, hội thoại AI hoặc dữ liệu học sinh khác.</div>
+    <div class="muted" id="parentSyncStatus" role="status" style="margin-top:10px">Đang chờ đồng bộ tiến độ…</div>
+  </div>
+  <div class="card" id="parentBlocked" hidden>
+    <h2>Dữ liệu tạm thời không khả dụng</h2>
+    <p class="muted">Liên kết phụ huynh–học sinh đã bị thu hồi. Hệ thống không tiết lộ dữ liệu học sinh khi liên kết không còn ACTIVE.</p>
+  </div>
+</section>
+
+<!-- ============ ADMIN ============ -->
+<section class="view" id="v-admin">
+  <h1>Phiên bản học liệu</h1>
+  <div class="muted" style="margin-bottom:16px">Tiếng Anh 6 – Global Success · ADR-002: phiên bản đã phát hành là bất biến</div>
+  <div class="card" style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Nhãn</th><th>Trạng thái</th><th>Phát hành</th><th>Lớp đang dùng</th><th>Lượt làm bài lưu</th><th>Thao tác</th></tr></thead>
+      <tbody id="vers"></tbody>
+    </table>
+    <div class="warn">⚠ Không sửa trực tiếp phiên bản PUBLISHED. Muốn chỉnh → <b>Clone</b> thành DRAFT, sửa, <b>Kiểm tra</b>, rồi <b>Phát hành</b>.</div>
+    <div class="log" id="log">› Nhật ký thao tác (audit log) sẽ hiện ở đây…</div>
+  </div>
+</section>
+
+<!-- ============ ROADMAP ============ -->
+<section class="view" id="v-roadmap">
+  <h1>Kiến trúc phiên bản (VER-001)</h1>
+  <p class="muted">Mỗi bậc chạy được, kiểm thử được, được duyệt rồi mới nâng tiếp. Viền xanh = MVP 10 tuần.</p>
+  <div class="ladderv" id="ladder"></div>
+  <div class="card" style="margin-top:20px">
+    <h2>6 trục phiên bản tách biệt</h2>
+    <div class="row">
+      <span class="chip">Tài liệu: v0.1 → v1.0 Baseline → v1.1 (CR)</span>
+      <span class="chip">Phần mềm: SemVer v1.0.0</span>
+      <span class="chip">Học liệu: A → B</span>
+      <span class="chip">API: /api/v1</span>
+      <span class="chip">CSDL: migration</span>
+      <span class="chip">AI: hint_v1 + mô hình</span>
+    </div>
+  </div>
+</section>
+</main>
+<footer>Prototype minh họa cho đồ án LinguaFlow (UX-001/UX-002). Logic trong trang chỉ mô phỏng: điểm thật do Backend chấm, gợi ý thật do AI Service sinh.</footer>
+
+<script>
+(function(){
+  // Tabs
+  const tabs=[...document.querySelectorAll('nav.tabs button')];
+  function show(v){
+    tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+    document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+    if(v==='parent'&&typeof hydrateParentProgress==='function')hydrateParentProgress();
+    window.scrollTo(0,0);
+  }
+  tabs.forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+  document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.go)));
+
+  // Map — mặc định Học kỳ I/Tập 1, có thể chuyển sang Học kỳ II/Tập 2.
+  const termCatalog={
+    SEMESTER_1:{label:'Học kỳ I · Tập 1',units:[["1","My New School","done"],["2","My House","cur"],["3","My Friends","lock"],["R1","Review 1","lock"],["4","My Neighbourhood","lock"],["5","Natural Wonders of Viet Nam","lock"],["6","Our Tet Holiday","lock"],["R2","Review 2","lock"]]},
+    SEMESTER_2:{label:'Học kỳ II · Tập 2',units:[["7","Television","cur"],["8","Sports and Games","lock"],["9","Cities of the World","lock"],["R3","Review 3","lock"],["10","Our Houses in the Future","lock"],["11","Our Greener World","lock"],["12","Robots","lock"],["R4","Review 4","lock"]]}
+  };
+  const progressState={
+    SEMESTER_1:{completed:new Set(['1']),active:'2'},
+    SEMESTER_2:{completed:new Set(),active:'7'}
+  };
+  const progressStorageKey='linguaflow.demo.chapter-progress.v1';
+  function firstAvailableUnit(termCode){
+    return termCatalog[termCode].units.find(u=>!progressState[termCode].completed.has(u[0]))?.[0]||null;
+  }
+  function loadProgress(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(progressStorageKey)||'null');
+      if(!saved)return;
+      Object.keys(progressState).forEach(termCode=>{
+        const allowed=new Set(termCatalog[termCode].units.map(u=>u[0]));
+        const termSaved=saved[termCode];
+        if(!termSaved||!Array.isArray(termSaved.completed))return;
+        progressState[termCode].completed=new Set(termSaved.completed.filter(code=>allowed.has(code)));
+        progressState[termCode].active=allowed.has(termSaved.active)&&!progressState[termCode].completed.has(termSaved.active)?termSaved.active:firstAvailableUnit(termCode);
+      });
+    }catch{
+      // Dữ liệu localStorage hỏng hoặc bị chặn thì dùng tiến độ demo mặc định.
+    }
+  }
+  function persistProgress(){
+    try{
+      const payload=Object.fromEntries(Object.entries(progressState).map(([termCode,state])=>[termCode,{completed:[...state.completed],active:state.active}]));
+      localStorage.setItem(progressStorageKey,JSON.stringify(payload));
+      document.getElementById('progressPersistenceStatus').textContent='Đã lưu tiến độ demo trên trình duyệt này.';
+    }catch{
+      document.getElementById('progressPersistenceStatus').textContent='Không thể lưu tiến độ trên trình duyệt này.';
+    }
+  }
+  const demoStudentId='student-001';
+  async function hydrateProgressFromApi(){
+    let apiLoaded=false;
+    for(const termCode of Object.keys(progressState)){
+      try{
+        const response=await fetch('/api/v1/students/'+demoStudentId+'/progress?termCode='+encodeURIComponent(termCode),{headers:{'x-demo-student-id':demoStudentId,Accept:'application/json'}});
+        if(!response.ok)throw new Error('progress API unavailable');
+        const remote=await response.json();
+        const allowed=new Set(termCatalog[termCode].units.map(u=>u[0]));
+        progressState[termCode].completed=new Set([...progressState[termCode].completed,...(remote.completedChapterCodes||[]).filter(code=>allowed.has(code))]);
+        progressState[termCode].active=firstAvailableUnit(termCode);
+        apiLoaded=true;
+      }catch{
+        // Giữ localStorage khi API chưa sẵn sàng hoặc prototype mở bằng file://.
+      }
+    }
+    if(apiLoaded){
+      persistProgress();renderTerm(termSelect.value);renderChapterOptions();
+      document.getElementById('progressPersistenceStatus').textContent='Đã đồng bộ tiến độ với Backend demo và trình duyệt này.';
+    }
+  }
+  async function syncChapterCompletion(termCode,chapterCode){
+    try{
+      const response=await fetch('/api/v1/students/'+demoStudentId+'/progress/chapters/'+encodeURIComponent(chapterCode)+'/complete?termCode='+encodeURIComponent(termCode),{method:'POST',headers:{'x-demo-student-id':demoStudentId,Accept:'application/json'}});
+      if(!response.ok)throw new Error('progress write failed');
+      const remote=await response.json();
+      const allowed=new Set(termCatalog[termCode].units.map(u=>u[0]));
+      progressState[termCode].completed=new Set([...progressState[termCode].completed,...(remote.completedChapterCodes||[]).filter(code=>allowed.has(code))]);
+      progressState[termCode].active=firstAvailableUnit(termCode);
+      persistProgress();renderTerm(termCode);renderChapterOptions();
+      document.getElementById('progressPersistenceStatus').textContent='Đã lưu tiến độ với Backend demo và trình duyệt này.';
+    }catch{
+      document.getElementById('progressPersistenceStatus').textContent='Backend chưa lưu được; tiến độ vẫn giữ trong trình duyệt này.';
+    }
+  }
+  async function resetProgressApi(){
+    try{
+      const response=await fetch('/api/v1/students/'+demoStudentId+'/progress/demo',{method:'DELETE',headers:{'x-demo-student-id':demoStudentId,Accept:'application/json'}});
+      return response.ok;
+    }catch{return false;}
+  }
+  function syncTermProgress(termCode){
+    const progress=progressState[termCode];
+    termCatalog[termCode].units.forEach(u=>{u[2]=progress.completed.has(u[0])?'done':progress.active===u[0]?'cur':'lock';});
+  }
+  const stageLabel=u=>u[0].startsWith('R')?'Review '+u[0].slice(1)+' · '+u[1]:'Unit '+u[0]+' · '+u[1];
+  const path=document.getElementById('path');
+  const termBadge=document.getElementById('termBadge');
+  const termSelect=document.getElementById('termSelect');
+  const studentProgressSummary=document.getElementById('studentProgressSummary');
+  const studentProgressBar=document.getElementById('studentProgressBar');
+  function renderTerm(termCode){
+    syncTermProgress(termCode);
+    const term=termCatalog[termCode];
+    const completedCount=term.units.filter(u=>u[2]==='done').length;
+    const progressPercent=Math.round((completedCount/term.units.length)*100);
+    const active=term.units.find(u=>u[2]==='cur');
+    termBadge.textContent=term.label;
+    studentProgressSummary.textContent='Đã hoàn thành '+completedCount+'/'+term.units.length+' chặng'+(active?' · Đang học '+stageLabel(active):' · Đã hoàn thành học kỳ');
+    studentProgressBar.style.width=progressPercent+'%';
+    path.innerHTML='';
+    term.units.forEach((u,i)=>{
+      if(i){const l=document.createElement('div');l.className='link'+(term.units[i-1][2]==='done'?' done':'');path.appendChild(l);}
+      const s=document.createElement('div');s.className='station '+u[2];
+      s.innerHTML='<div class="dot">'+(u[2]==='done'?'✓':u[2]==='lock'?'🔒':u[0])+'</div><div class="t">'+(u[0].startsWith('R')?'':'Unit ')+u[0]+'<br>'+u[1]+'</div>';
+      path.appendChild(s);
+    });
+  }
+  const chapterSelect=document.getElementById('chapterSelect');
+  const chapterStatus=document.getElementById('chapterSelectionStatus');
+  loadProgress();
+  function renderChapterOptions(){
+    syncTermProgress(termSelect.value);
+    const term=termCatalog[termSelect.value];
+    chapterSelect.innerHTML=term.units.map(u=>'<option value="'+u[0]+'" '+(u[2]==='lock'?'disabled':'')+'>'+
+      (u[2]==='done'?'✓ ':u[2]==='lock'?'🔒 ':'💡 ')+stageLabel(u)+(u[2]==='done'?' · Đã hoàn thành':u[2]==='lock'?' · Chưa mở':' · Đang học')+'</option>').join('');
+    const preferred=term.units.find(u=>u[2]==='cur')||term.units.filter(u=>u[2]==='done').slice(-1)[0];
+    chapterSelect.value=preferred?.[0]||chapterSelect.options[0]?.value||'';
+    const selected=term.units.find(u=>u[0]===chapterSelect.value);
+    if(selected)chapterStatus.textContent='Đang chọn '+stageLabel(selected)+' · câu hỏi minh họa';
+  }
+  termSelect.addEventListener('change',()=>{renderTerm(termSelect.value);renderChapterOptions();});
+  chapterSelect.addEventListener('change',()=>{
+    const selected=termCatalog[termSelect.value].units.find(u=>u[0]===chapterSelect.value);
+    if(selected)chapterStatus.textContent='Đang chọn '+stageLabel(selected)+' · câu hỏi minh họa';
+  });
+  renderTerm(termSelect.value);
+  renderChapterOptions();
+  hydrateProgressFromApi();
+  async function hydrateTermCatalog(){
+    try{
+      const response=await fetch('/api/v1/curriculum/terms',{headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('curriculum terms unavailable');
+      const catalog=await response.json();
+      catalog.terms.forEach(term=>{
+        if(termCatalog[term.code])termCatalog[term.code].label=term.name+' · '+term.volume.title;
+      });
+      renderTerm(termSelect.value);
+    }catch{
+      // Khi mở HTML trực tiếp bằng file://, dùng cấu hình demo nhúng sẵn.
+    }
+  }
+  hydrateTermCatalog();
+
+  // Quiz + AI tutor — học sinh chọn Unit, làm từng câu và chuyển câu sau khi nộp.
+  const ans=document.getElementById('ans'),fb=document.getElementById('fb'),pro=document.getElementById('pro');
+  const bubble=document.getElementById('bubble'),src=document.getElementById('src'),aiOn=document.getElementById('aiOn');
+  const h1=document.getElementById('h1'),h2=document.getElementById('h2'),h3=document.getElementById('h3');
+  const qtext=document.querySelector('.qtext'),quizProgress=document.getElementById('quizProgress'),quizUnitLabel=document.getElementById('quizUnitLabel');
+  const nextQuestion=document.getElementById('nextQuestion');
+  const questionBank=[
+    {prompt:'My teacher ___ (watch) the news every evening.',answer:'watches',hint1:'Em để ý chủ ngữ <b>“My teacher”</b> nhé — đó là một người hay nhiều người?',hint2:'Với he/she/it hoặc một người, động từ tận cùng bằng ch thường thêm <b>-es</b>.',full:'Đáp án: <b>watches</b>. “My teacher” là ngôi thứ ba số ít, “watch” tận cùng bằng <b>ch</b> nên thêm <b>-es</b>.'},
+    {prompt:'She ___ (go) to school by bus every day.',answer:'goes',hint1:'Hãy xác định chủ ngữ trong câu. “She” là một người hay nhiều người?',hint2:'Động từ tận cùng bằng <b>o</b> thường thêm <b>-es</b> với he/she/it.',full:'Đáp án: <b>goes</b>. Chủ ngữ “She” là ngôi thứ ba số ít và go → goes.'},
+    {prompt:'We ___ (study) English on Monday and Wednesday.',answer:'study',hint1:'Chủ ngữ “We” có phải ngôi thứ ba số ít không?',hint2:'Với I/you/we/they, giữ nguyên dạng động từ ở hiện tại đơn.',full:'Đáp án: <b>study</b>. Chủ ngữ “We” dùng động từ nguyên mẫu, không thêm -s.'}
+  ];
+  let questionIndex=0,wrong=0,submitted=false;
+  let activeTermCode=termSelect.value,activeChapterCode=chapterSelect.value,chapterCompleted=false;
+  const currentQuestion=()=>questionBank[questionIndex];
+  const FALLBACK='<b>Giải thích chuẩn:</b> Hãy xác định chủ ngữ trước, sau đó áp dụng quy tắc thì hiện tại đơn. Hệ thống vẫn hoạt động khi AI tắt.';
+  function ladder(n){['l1','l2','l3'].forEach((id,i)=>document.getElementById(id).classList.toggle('on',i<n));}
+  function say(html,label,delay){
+    bubble.classList.add('think');bubble.innerHTML='Gia sư đang nghĩ… <span class="muted">(mô hình chạy trên máy, thường mất vài giây)</span>';
+    setTimeout(()=>{bubble.classList.remove('think');bubble.innerHTML=html;src.textContent=label;},delay);
+  }
+  function aiOrFallback(html,lvl){
+    if(aiOn.checked) say(html,lvl===3?'Nguồn: AI giải thích (sau khi nộp)':'Nguồn: AI gợi ý · không có đáp án',900);
+    else say(FALLBACK,'Nguồn: Giải thích chuẩn (AI đang tắt — hệ thống vẫn hoạt động)',250);
+  }
+  function renderQuestion(){
+    const q=currentQuestion();
+    qtext.textContent=q.prompt;
+    quizProgress.textContent='Câu '+(questionIndex+1)+'/'+questionBank.length;
+    ans.value='';fb.className='feedback';fb.textContent='';
+    wrong=0;submitted=false;pro.classList.remove('on');ladder(0);
+    bubble.innerHTML='Khi cần, bấm <b>Gợi ý 1</b>. Gia sư sẽ đặt câu hỏi để em tự tìm ra quy tắc. Gia sư <b>không biết đáp án</b> khi em chưa nộp bài.';
+    src.textContent='Nguồn: AI gợi ý · không có đáp án';
+    h2.disabled=true;h3.disabled=true;h3.textContent='🔒 Giải thích đầy đủ';h3.title='Nộp bài để mở';
+    nextQuestion.disabled=true;
+    nextQuestion.textContent=questionIndex===questionBank.length-1?'Hoàn thành chương':'Câu tiếp theo →';
+  }
+  function completeChapter(){
+    if(chapterCompleted)return;
+    const term=termCatalog[activeTermCode];
+    const progress=progressState[activeTermCode];
+    const currentIndex=term.units.findIndex(u=>u[0]===activeChapterCode);
+    if(currentIndex<0)return;
+    progress.completed.add(activeChapterCode);
+    const next=term.units.slice(currentIndex+1).find(u=>!progress.completed.has(u[0]));
+    progress.active=next?.[0]||null;
+    chapterCompleted=true;
+    persistProgress();
+    renderTerm(activeTermCode);
+    renderChapterOptions();
+    syncChapterCompletion(activeTermCode,activeChapterCode);
+    const nextLabel=next?stageLabel(next):'toàn bộ học kỳ';
+    chapterStatus.textContent='🎉 Đã hoàn thành '+stageLabel(term.units[currentIndex])+' — '+nextLabel+' đã mở khóa và bật đèn sáng.';
+  }
+  document.getElementById('startChapter').onclick=()=>{
+    const selected=termCatalog[termSelect.value].units.find(u=>u[0]===chapterSelect.value);
+    if(!selected)return;
+    if(selected[2]==='lock'){
+      chapterStatus.textContent='🔒 '+stageLabel(selected)+' chưa mở. Em hãy hoàn thành chương đang có đèn sáng trước.';
+      return;
+    }
+    activeTermCode=termSelect.value;activeChapterCode=selected[0];chapterCompleted=false;
+    chapterStatus.textContent='Đã chọn '+stageLabel(selected)+' — bắt đầu học · câu hỏi minh họa';
+    quizUnitLabel.textContent='Unit '+selected[0]+' · '+selected[1]+' · Quiz';
+    questionIndex=0;show('quiz');renderQuestion();
+  };
+  document.getElementById('resetProgress').onclick=async()=>{
+    progressState.SEMESTER_1={completed:new Set(['1']),active:'2'};
+    progressState.SEMESTER_2={completed:new Set(),active:'7'};
+    persistProgress();renderTerm(termSelect.value);renderChapterOptions();
+    const resetOnServer=await resetProgressApi();
+    chapterStatus.textContent='Đã đặt lại tiến độ demo. Unit 2 đang bật đèn để bắt đầu học.';
+    document.getElementById('progressPersistenceStatus').textContent=resetOnServer?'Đã đặt lại trên Backend demo và trình duyệt này.':'Đã đặt lại trong trình duyệt; Backend demo chưa phản hồi.';
+  };
+  h1.onclick=()=>{const q=currentQuestion();ladder(1);aiOrFallback(q.hint1,1);h2.disabled=false;pro.classList.remove('on');};
+  document.getElementById('openHint').onclick=()=>h1.click();
+  h2.onclick=()=>{ladder(2);aiOrFallback(currentQuestion().hint2,2);};
+  h3.onclick=()=>{ladder(3);aiOrFallback(currentQuestion().full,3);};
+  document.getElementById('check').onclick=()=>{
+    const v=ans.value.trim().toLowerCase();
+    if(!v){fb.className='feedback no';fb.textContent='Em nhập câu trả lời trước nhé.';return;}
+    if(v===currentQuestion().answer){fb.className='feedback ok';fb.textContent='✓ Chính xác! (Backend chấm sau khi nộp — đây chỉ là mô phỏng)';}
+    else{wrong++;fb.className='feedback no';fb.textContent='Gần đúng rồi! Thử xem lại dạng của động từ nhé.';if(wrong>=2)pro.classList.add('on');}
+  };
+  document.getElementById('submit').onclick=()=>{
+    if(submitted)return;
+    if(!ans.value.trim()){fb.className='feedback no';fb.textContent='Em nhập câu trả lời trước khi nộp nhé.';return;}
+    submitted=true;h3.disabled=false;h3.textContent='📖 Giải thích đầy đủ';h3.title='';nextQuestion.disabled=false;
+    fb.className='feedback ok';fb.innerHTML='Đã nộp câu '+(questionIndex+1)+' · Backend sẽ chấm chính thức. Giờ em có thể xem giải thích đầy đủ hoặc chuyển câu tiếp theo.';
+  };
+  nextQuestion.onclick=()=>{
+    if(!submitted)return;
+    if(questionIndex<questionBank.length-1){questionIndex++;renderQuestion();}
+    else{completeChapter();nextQuestion.disabled=true;nextQuestion.textContent='Đã hoàn thành chương';fb.className='feedback ok';fb.textContent='Em đã hoàn thành các câu mẫu của chương này. Chương tiếp theo đã được mở khóa.';}
+  };
+  aiOn.onchange=()=>{src.textContent=aiOn.checked?'Nguồn: AI gợi ý · không có đáp án':'AI đang tắt — sẽ dùng giải thích chuẩn';};
+  renderQuestion();
+
+  // Heatmap
+  const kps=['HT đơn','-s/-es','do/does','HT tiếp diễn','Từ vựng'];
+  const rows=[['Học sinh 01',92,40,75,88,95],['Học sinh 02',85,55,60,70,90],['Học sinh 03',78,30,52,81,88],['Học sinh 04',95,72,90,93,97],['Học sinh 05',80,45,66,75,84]];
+  const avg=kps.map((_,i)=>Math.round(rows.reduce((a,r)=>a+r[i+1],0)/rows.length));
+  const col=v=>v<50?'#F6C8BD':v<70?'#FBE0B0':v<85?'#DCEFD9':'#A9DDB9';
+  const heat=document.getElementById('heat');
+  heat.innerHTML='<thead><tr><th>Học sinh</th>'+kps.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>'+r[0]+'</td>'+r.slice(1).map((v,i)=>'<td class="h" data-kp="'+kps[i]+'" data-n="'+r[0]+'" style="background:'+col(v)+'">'+v+'%</td>').join('')+'</tr>').join('')+
+    '<tr><td><b>TB lớp</b></td>'+avg.map(v=>'<td class="h" style="background:'+col(v)+'">'+v+'%</td>').join('')+'</tr></tbody>';
+  heat.addEventListener('click',e=>{const c=e.target.closest('td.h');if(!c||!c.dataset.kp)return;
+    document.getElementById('insight').innerHTML='<b>'+c.dataset.n+' · '+c.dataset.kp+':</b> 3 câu sai gần nhất — “gos”, “watchs”, “studys”. Đề xuất: giao bài luyện thêm cùng điểm kiến thức.';});
+
+  // Parent dashboard: data is visible only while the verified link is ACTIVE.
+  let parentStatus='ACTIVE';
+  const parentStatusEl=document.getElementById('parentLinkStatus');
+  const parentData=document.getElementById('parentData');
+  const parentBlocked=document.getElementById('parentBlocked');
+  const parentLog=document.getElementById('parentLog');
+  const parentCompletionEl=document.getElementById('parentCompletion');
+  const parentLessonsEl=document.getElementById('parentLessons');
+  const parentAverage=document.getElementById('parentAverage');
+  const parentSyncStatus=document.getElementById('parentSyncStatus');
+  function renderParent(){
+    const active=parentStatus==='ACTIVE';
+    parentStatusEl.textContent=active?'Liên kết ACTIVE':'Liên kết REVOKED';
+    parentStatusEl.className='chip '+(active?'pub':'arch');
+    parentData.hidden=!active;
+    parentBlocked.hidden=active;
+  }
+  async function hydrateParentProgress(){
+    if(parentStatus!=='ACTIVE')return;
+    try{
+      const response=await fetch('/api/v1/parent/children/student-001/progress',{headers:{'x-demo-parent-link':'ACTIVE',Accept:'application/json'}});
+      if(!response.ok)throw new Error('parent progress unavailable');
+      const data=await response.json();
+      parentCompletionEl.textContent=data.aggregate.completionPercent+'%';
+      parentLessonsEl.textContent=data.aggregate.completedLessons+'/'+data.aggregate.totalLessons;
+      parentAverage.textContent=String(data.aggregate.averageScore).replace('.',',');
+      parentSyncStatus.textContent='Đã đồng bộ tiến độ từ Backend demo · chỉ dữ liệu tổng hợp.';
+    }catch{
+      parentSyncStatus.textContent='Chưa đồng bộ được Backend; dữ liệu tổng hợp đang chờ cập nhật.';
+    }
+  }
+  document.getElementById('parentRequestRevoke').onclick=()=>{
+    parentLog.textContent+='\n› POST /parent/links/request-revocation → chờ nhà trường xử lý';
+  };
+  document.getElementById('parentSimulateRevoke').onclick=()=>{
+    parentStatus='REVOKED';
+    parentLog.textContent+='\n› DELETE /admin/students/{sid}/parents/{pid} → REVOKED · audit event ghi nhận';
+    renderParent();
+  };
+  renderParent();
+  hydrateParentProgress();
+
+  // Admin versions
+  let vers=[{l:'A',s:'PUBLISHED',d:'2026-12-20',c:'6A, 6B',n:412},{l:'B',s:'DRAFT',d:'—',c:'—',n:0}];
+  const tb=document.getElementById('vers'),log=document.getElementById('log');
+  const chip=s=>'<span class="chip '+(s==='PUBLISHED'?'pub':s==='DRAFT'?'draft':'arch')+'">'+s+'</span>';
+  function render(){tb.innerHTML=vers.map((v,i)=>'<tr><td><b>'+v.l+'</b></td><td>'+chip(v.s)+'</td><td>'+v.d+'</td><td>'+v.c+'</td><td>'+v.n+'</td><td>'+
+    (v.s==='DRAFT'?'<button class="btn ghost" data-a="val" data-i="'+i+'">Kiểm tra</button> <button class="btn primary" data-a="pub" data-i="'+i+'">Phát hành</button>'
+      :'<button class="btn ghost" data-a="clone" data-i="'+i+'">Clone</button> <button class="btn ghost" data-a="edit" data-i="'+i+'">Sửa</button>')+'</td></tr>').join('');}
+  function L(t){log.textContent+='\n› '+t;}
+  tb.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=vers[+b.dataset.i];
+    if(b.dataset.a==='edit'){L('PATCH /admin/questions/… → 409 VERSION_IMMUTABLE (phiên bản '+v.l+' đã phát hành)');}
+    if(b.dataset.a==='clone'){const nl=String.fromCharCode(65+vers.length);vers.push({l:nl,s:'DRAFT',d:'—',c:'—',n:0});L('POST /curriculum-versions/'+v.l+'/clone → '+nl+' (DRAFT), giữ nguyên stable_key');render();}
+    if(b.dataset.a==='val'){L('GET /curriculum-versions/'+v.l+'/validate → 0 lỗi');}
+    if(b.dataset.a==='pub'){v.s='PUBLISHED';v.d='2027-01-05';L('POST /curriculum-versions/'+v.l+'/publish → PUBLISHED · audit_logs ghi before/after');
+      L('412 lượt làm bài của phiên bản A giữ nguyên đề và điểm (TC-VER-03)');render();}
+  });
+  render();
+
+  // Roadmap
+  const steps=[['v0.1','Khởi tạo','BT01 Charter',1],['v0.2','Scope Baseline','BT02 + WBS',1],['v0.3','Design Baseline','ERD · C4 · UI',1],['v0.4','Walking Skeleton','FE↔BE↔DB↔AI',1],
+    ['v0.5','Sprint 1','Auth · Versioning',1],['v0.7','Sprint 2','Quiz · Scoring',1],['v0.9','Sprint 3','AI Tutor · Dev Asst',1],['v1.0','MVP','UAT · Bảo vệ',1],
+    ['v1.1–1.2','Hoàn thiện','Đủ 12 Unit',0],['v2.x','Mở rộng','Phát âm · PWA · RAG · Lớp 7–9',0],['v3.0','Hệ sinh thái','Đa môn · đa trường',0]];
+  document.getElementById('ladder').innerHTML=steps.map(s=>'<div class="step '+(s[3]?'mvp':'future')+'"><b>'+s[0]+'</b>'+s[1]+'<div class="muted" style="font-size:13px">'+s[2]+'</div></div>').join('');
+})();
+</script>
+</body>
+</html>
