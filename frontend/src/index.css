@@ -3144,3 +3144,15 @@ input:not([type='checkbox'], [type='radio'], [type='range']),
 .role-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .role-form .select { min-width: 260px; }
 .role-user { font-weight: 700; color: var(--text); }
+
+/* Unit page for school accounts (school.jsx) */
+.school-unit { display: grid; gap: 18px; }
+.school-part, .school-quiz { padding: 22px; display: grid; gap: 10px; }
+.school-part ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.school-question { border: 0; margin: 0 0 8px; padding: 0; }
+.school-question legend { display: grid; gap: 4px; font-weight: 700; font-size: 16px; }
+.school-feedback { margin-top: 8px; color: var(--muted, #52627a); }
+.school-part h2, .school-quiz h2 { font-size: 19px; font-weight: 800; }
+.school-options { margin: 6px 0; padding-left: 26px; list-style: decimal; }
+.school-options li { display: list-item; }
+.school-answer { flex: 1 1 200px; }

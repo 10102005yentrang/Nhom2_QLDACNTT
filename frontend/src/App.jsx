@@ -16,7 +16,7 @@ import { DemoSessionProvider, useDemoSession } from './session'
 import { Landing, PublicLayout } from './welcome'
 import { Login, Registration } from './auth-pages'
 import { AdminHome, ParentHome, RoleLayout, TeacherHome } from './role-pages'
-import { SchoolCatalog, SchoolHome, SchoolUnit } from './school'
+import { SchoolCatalog, SchoolHistory, SchoolHome, SchoolProgress, SchoolUnit } from './school'
 
 // A student signed in on the app server gets the server-fed page; the sample account keeps the Figma one.
 const byAccount = (Sample, School) => function Page() {
@@ -191,8 +191,8 @@ const router = createBrowserRouter([{
       { path: 'chuong-trinh/on-tap/:reviewId', Component: Review },
       { path: 'chuong-trinh/:unitId', Component: byAccount(Unit, SchoolUnit) },
       { path: 'chuong-trinh/:unitId/:lessonId', Component: Lesson },
-      { path: 'tien-do', Component: Progress },
-      { path: 'lich-su', Component: History },
+      { path: 'tien-do', Component: byAccount(Progress, SchoolProgress) },
+      { path: 'lich-su', Component: byAccount(History, SchoolHistory) },
       { path: 'lich-su/:attemptId', Component: Result },
       { path: 'tu-vung', Component: Vocabulary },
       { path: 'tai-khoan', Component: Account },

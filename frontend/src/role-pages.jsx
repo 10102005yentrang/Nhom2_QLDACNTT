@@ -66,7 +66,7 @@ function Metrics({ items }) {
     </div>)}</div>
 }
 
-function Table({ caption, head, rows, empty }) {
+export function Table({ caption, head, rows, empty }) {
   return <section className="surface role-table">
     <h2>{caption}</h2>
     {rows.length ? <table>
@@ -77,12 +77,12 @@ function Table({ caption, head, rows, empty }) {
 }
 
 const percent = ({ correct, total }) => total ? Math.round(correct / total * 100) : 0
-const unitName = (units, id) => {
+export const unitName = (units, id) => {
   const unit = units.find(item => item.id === id)
   return unit ? `Unit ${id} · ${unit.title}` : `Unit ${id}`
 }
 // SQLite CURRENT_TIMESTAMP is UTC without a zone.
-const timeLabel = at => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(`${at.replace(' ', 'T')}Z`))
+export const timeLabel = at => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(`${at.replace(' ', 'T')}Z`))
 
 export function TeacherHome() {
   const { state: { students, units, assignments } } = useOutletContext()

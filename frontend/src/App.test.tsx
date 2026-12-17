@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { gradeExercise } from './exercise-engine'
 
 // App.jsx creates its browser router when the module loads, so each test sets the URL,
@@ -66,7 +66,9 @@ function server(routes: Record<string, Route>) {
 }
 afterEach(() => vi.unstubAllGlobals())
 
-const units = [{ id: 1, term: 1, title: 'My New School' }, { id: 2, term: 1, title: 'My House' }, { id: 9, term: 2, title: 'Cities' }]
+const questions = ['vocab', 'grammar', 'reading'].map(id => ({ id, prompt: `Question ${id}`, options: ['one', 'two', 'three'] }))
+const units = [{ id: 1, term: 1, title: 'My New School', vocabulary: 'uniform – đồng phục • compass – com-pa', grammar: 'Hiện tại đơn', reading: 'Mai walks to school.', questions }, { id: 2, term: 1, title: 'My House', vocabulary: 'shelf – kệ', grammar: 'on, under', reading: 'My bedroom.', questions },
+  { id: 9, term: 2, title: 'Cities', vocabulary: 'city – thành phố', grammar: 'So sánh hơn', reading: 'Tokyo is big.', questions }]
 const states: Record<string, object> = {
   teacher: { user: { id: 'teacher', role: 'teacher', name: 'Cô Lan' }, units, assignments: [{ unitId: 1 }],
     students: [{ id: 'student', name: 'Minh', completed: [1], history: [{ unitId: 1, correct: 3, total: 3, passed: 1, at: '2026-12-16 10:00:00' }] }] },
@@ -197,6 +199,145 @@ describe('student pages read /api/state', () => {
     await renderAt('/chuong-trinh/2')
     expect(await h1('Unit 2: My House')).toBeTruthy()
     expect(screen.getByText(/Unit này đang khóa/)).toBeTruthy()
+  })
+
+  it('the unit page sends answers to the server and shows its result', async () => {
+    serverStudent()
+    const calls = server({ '/api/state': studentState([]), '/api/submit': () => [200, { correct: 2, total: 3, passed: false,
+      feedback: [{ id: 'vocab', correct: true, explanation: 'Giải thích 1' }, { id: 'grammar', correct: false, explanation: 'Giải thích 2' }, { id: 'reading', correct: true, explanation: 'Giải thích 3' }] }] })
+    await renderAt('/chuong-trinh/1')
+    expect(await h1('My New School')).toBeTruthy()
+    expect(screen.getByText('compass – com-pa')).toBeTruthy()
+    const submit = screen.getByRole('button', { name: 'Nộp bài' }) as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+    for (const [question, option] of [['CÂU 1', 'two'], ['CÂU 2', 'one'], ['CÂU 3', 'three']]) {
+      const group = screen.getByRole('group', { name: new RegExp(question) })
+      fireEvent.click(within(group).getByRole('button', { name: new RegExp(option) }))
+    }
+    fireEvent.click(submit)
+    expect((await screen.findByText(/Em đúng 2\/3 câu/)).textContent).toContain('Cần đúng tất cả')
+    expect(calls).toContainEqual(['/api/submit', { unitId: 1, answers: { vocab: 1, grammar: 0, reading: 2 } }])
+    expect(screen.getByText(/Chưa đúng\. Giải thích 2/)).toBeTruthy()
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toContain('Em đúng 2/3 câu'))
+    fireEvent.click(screen.getByRole('button', { name: 'Làm lại' }))
+    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('Aone'))
+    expect((screen.getByRole('button', { name: 'Nộp bài' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('progress counts attempts and the best score per unit', async () => {
+    serverStudent()
+    // Newest attempt is the worst; Unit 9 counts as completed though its attempt is outside the 50 sent.
+    const history = [{ unitId: 2, correct: 1, total: 3, passed: 0, at: '2026-12-16 10:10:00' }, { unitId: 2, correct: 2, total: 3, passed: 0, at: '2026-12-16 10:05:00' },
+      { unitId: 1, correct: 3, total: 3, passed: 1, at: '2026-12-16 10:00:00' }]
+    server({ '/api/state': () => [200, { ...states.student, completed: [1, 9], history }] })
+    await renderAt('/tien-do')
+    expect(await h1('Tiến độ học tập')).toBeTruthy()
+    const row = (name: string) => screen.getByRole('rowheader', { name }).closest('tr')!.textContent
+    expect(row('Unit 1 · My New School')).toBe('Unit 1 · My New SchoolHoàn thành13/3')
+    expect(row('Unit 2 · My House')).toBe('Unit 2 · My HouseĐã mở22/3')
+    expect(row('Unit 9 · Cities')).toBe('Unit 9 · CitiesHoàn thành03/3')
+  })
+
+  it('history lists attempts newest first', async () => {
+    serverStudent()
+    const history = [{ unitId: 2, correct: 2, total: 3, passed: 0, at: '2026-12-16 11:00:00' }, { unitId: 1, correct: 3, total: 3, passed: 1, at: '2026-12-16 10:00:00' }]
+    server({ '/api/state': () => [200, { ...states.student, completed: [1], history }] })
+    await renderAt('/lich-su')
+    expect(await h1('Lịch sử làm bài')).toBeTruthy()
+    const rows = screen.getAllByRole('row').slice(1).map(row => row.textContent)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain('Unit 2 · My House2/3Chưa đạt')
+    expect(rows[1]).toContain('Unit 1 · My New School3/3Đạt')
+  })
+
+  it('history says when there are no attempts yet', async () => {
+    serverStudent()
+    server({ '/api/state': studentState([]) })
+    await renderAt('/lich-su')
+    expect(await screen.findByText(/Em chưa nộp bài kiểm tra nào/)).toBeTruthy()
+  })
+
+  it('passing the last unit of a term or redoing a done unit does not claim a unit opened', async () => {
+    serverStudent()
+    const pass = { correct: 3, total: 3, passed: true, feedback: ['vocab', 'grammar', 'reading'].map(id => ({ id, correct: true, explanation: '' })) }
+    server({ '/api/state': studentState([1, 2]), '/api/submit': () => [200, pass] })
+    for (const [path, text] of [['/chuong-trinh/9', 'Em đã hoàn thành Unit cuối của học kỳ.'], ['/chuong-trinh/1', 'Em vẫn đạt Unit này.']]) {
+      await renderAt(path)
+      await screen.findByRole('button', { name: 'Nộp bài' })
+      for (const question of ['CÂU 1', 'CÂU 2', 'CÂU 3']) fireEvent.click(within(screen.getByRole('group', { name: new RegExp(question) })).getAllByRole('button')[0])
+      fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
+      expect((await screen.findByText(/Em đúng 3\/3 câu/)).textContent).toContain(text)
+      cleanup()
+    }
+  })
+
+  it('an expired session on submit goes back to sign-in', async () => {
+    serverStudent()
+    server({ '/api/state': studentState([]), '/api/submit': signedOut, '/api/logout': () => [200, { ok: true }] })
+    await renderAt('/chuong-trinh/1')
+    await h1('My New School')
+    for (const question of ['CÂU 1', 'CÂU 2', 'CÂU 3']) fireEvent.click(within(screen.getByRole('group', { name: new RegExp(question) })).getAllByRole('button')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp bài' }))
+    expect(await h1('Đăng nhập')).toBeTruthy()
+    expect(localStorage.getItem('english6-demo-session-v1')).toBeNull()
+  })
+
+  it('practice and exercises are graded by the server and shown per unit', async () => {
+    serverStudent()
+    const practice = [{ id: 'u1-p01', unitId: 1, prompt: 'Pick ruler', options: ['globe', 'ruler', 'bag'] }, { id: 'u2-p01', unitId: 2, prompt: 'Other unit', options: ['a', 'b'] }]
+    const exercises = [{ id: 'fill', unitId: 1, type: 'fill', prompt: 'Linh ___ (go) to school.', options: [] }]
+    const calls = server({ '/api/state': () => [200, { ...states.student, completed: [], practice, exercises }],
+      '/api/practice': (body: any) => [200, { correct: body.choice === 1, explanation: 'Ruler là thước kẻ.' }],
+      '/api/exercise': () => [400, { error: 'Đáp án không hợp lệ.' }] })
+    await renderAt('/chuong-trinh/1')
+    await h1('My New School')
+    expect(screen.queryByText('Other unit')).toBeNull()
+    const question = screen.getByRole('group', { name: /Pick ruler/ })
+    fireEvent.click(within(question).getByRole('button', { name: /globe/ }))
+    expect((await within(question).findByText(/Chưa đúng, em chọn lại nhé/)).textContent).toContain('Ruler là thước kẻ.')
+    expect(calls).toContainEqual(['/api/practice', { id: 'u1-p01', choice: 0 }])
+    fireEvent.click(within(question).getByRole('button', { name: /ruler/ }))
+    expect(within(question).getByRole('button', { name: /globe/ }).className).not.toContain('incorrect') // old verdict cleared at once
+    expect((await within(question).findByText(/^Đúng\./))).toBeTruthy()
+    expect(within(question).getByRole('button', { name: /ruler/ }).className).toContain('answer-option--correct')
+    fireEvent.change(screen.getByLabelText('Linh ___ (go) to school.'), { target: { value: 'go1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra' }))
+    expect((await screen.findByText('Đáp án không hợp lệ.'))).toBeTruthy()
+    expect(calls).toContainEqual(['/api/exercise', { id: 'fill', answer: 'go1' }])
+    const input = screen.getByLabelText('Linh ___ (go) to school.')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    fireEvent.change(input, { target: { value: 'goes' } })
+    expect(screen.queryByText('Đáp án không hợp lệ.')).toBeNull()
+  })
+
+  it('an expired session during practice goes back to sign-in', async () => {
+    serverStudent()
+    const practice = [{ id: 'u1-p01', unitId: 1, prompt: 'Pick ruler', options: ['globe', 'ruler'] }]
+    server({ '/api/state': () => [200, { ...states.student, completed: [], practice, exercises: [] }], '/api/practice': signedOut, '/api/logout': () => [200, { ok: true }] })
+    await renderAt('/chuong-trinh/1')
+    fireEvent.click(within(await screen.findByRole('group', { name: /Pick ruler/ })).getByRole('button', { name: /globe/ }))
+    expect(await h1('Đăng nhập')).toBeTruthy()
+  })
+
+  it('a unit without practice shows no practice section', async () => {
+    serverStudent()
+    server({ '/api/state': () => [200, { ...states.student, completed: [], practice: [], exercises: [] }] })
+    await renderAt('/chuong-trinh/1')
+    await h1('My New School')
+    expect(screen.queryByRole('heading', { name: 'Luyện tập thêm' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Bài tập' })).toBeNull()
+  })
+
+  it('history also lists practice attempts', async () => {
+    serverStudent()
+    const practiceHistory = [{ id: 2, unitId: 1, kind: 'exercise', itemId: 'fill', correct: true, at: '2026-12-16 11:00:00' }, { id: 1, unitId: 1, kind: 'practice', itemId: 'u1-p01', correct: false, at: '2026-12-16 10:00:00' }]
+    server({ '/api/state': () => [200, { ...states.student, completed: [], practiceHistory }] })
+    await renderAt('/lich-su')
+    await h1('Lịch sử làm bài')
+    const table = screen.getByRole('heading', { name: 'Luyện tập và bài tập' }).closest('section')!
+    const rows = within(table).getAllByRole('row').slice(1).map(row => row.textContent)
+    expect(rows[0]).toContain('Unit 1 · My New SchoolBài tậpĐúng')
+    expect(rows[1]).toContain('Luyện tập thêmChưa đúng')
   })
 
   it('an ended server session goes back to sign-in', async () => {
