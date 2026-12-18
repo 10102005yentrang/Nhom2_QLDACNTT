@@ -22,16 +22,19 @@ USE english6;
 -- 1. HỌC LIỆU
 -- ---------------------------------------------------------------------
 
--- Metadata hình và audio; file thật nằm trên Cloudinary, DB chỉ lưu URL.
+-- Metadata hình và audio; file thật nằm trên Cloudinary, DB lưu URL và public_id.
 CREATE TABLE media_asset (
   media_id        BIGINT UNSIGNED  NOT NULL AUTO_INCREMENT,
   media_type      ENUM('AUDIO','IMAGE') NOT NULL,
   track_code      VARCHAR(64)      NULL,      -- mã track SGK, vd. "1.02"; nên kèm tập để tránh trùng
   url             VARCHAR(2048)    NOT NULL,
+  public_id       VARCHAR(255)     NULL,      -- Cloudinary public_id (xóa/thay/biến đổi file). Chưa có trong DataDictionary.
+                                              -- Cloudinary: IMAGE -> resource_type "image", AUDIO -> "video".
   duration_sec    DECIMAL(10,2)    NULL,
   license_status  VARCHAR(32)      NOT NULL DEFAULT 'PENDING',  -- quyền sử dụng (D2/D3, TBD-05)
   PRIMARY KEY (media_id),
   UNIQUE KEY uq_media_track_code (track_code),
+  UNIQUE KEY uq_media_public_id (media_type, public_id),
   CONSTRAINT ck_media_duration CHECK (duration_sec IS NULL OR duration_sec >= 0)
 ) ENGINE=InnoDB;
 
