@@ -2,7 +2,7 @@ name: Database schema validation
 
 on:
   push:
-    branches: [fix/database-schema]
+    branches: [main]
     paths:
       - backend/db/**
       - .github/workflows/database-schema.yml
@@ -30,13 +30,25 @@ jobs:
         run: |
           set -Eeuo pipefail
           # Disposable CI database; not a real credential.
-          cid="$(docker run -d --rm -e MYSQL_ROOT_PASSWORD=ci-only-password -e MYSQL_PWD=ci-only-password mysql:8.4)"
-          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
-          for n in {1..90}; do
-            if docker exec "$cid" mysql --protocol=TCP -h 127.0.0.1 -uroot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+          cid="$(docker run -d -e MYSQL_ROOT_PASSWORD=ci-only-password mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)"
+          cleanup() {
+            local rc=$?
+            if [ "$rc" -ne 0 ]; then docker logs "$cid" 2>&1 || true; fi
+            docker rm -f "$cid" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for n in {1..60}; do
+            if [ "$(docker inspect -f '{{.State.Running}}' "$cid")" != true ]; then
+              echo 'MySQL stopped during startup'; exit 1
+            fi
+            if docker exec -e MYSQL_PWD=ci-only-password "$cid" mysql --protocol=TCP -h 127.0.0.1 -uroot -e 'SELECT 1' >/dev/null 2>&1; then
+              ready=1; break
+            fi
             sleep 2
           done
-          sql() { docker exec -i "$cid" mysql -uroot --default-character-set=utf8mb4 "$@"; }
+          test "$ready" = 1
+          sql() { docker exec -i -e MYSQL_PWD=ci-only-password "$cid" mysql -uroot --default-character-set=utf8mb4 "$@"; }
           assert_query() {
             local actual
             actual="$(sql -N -B -e "$1")"
@@ -87,16 +99,18 @@ jobs:
           INSERT INTO answer_key(question_id,accepted_value,match_rule,is_primary,source_ref)
           SELECT question_id,'A','EXACT',TRUE,'CI_FIXTURE' FROM question;
           SQL
-          assert_query "SELECT CONCAT(activity_id,':',lesson_id) FROM english6.activity" '1:1'
-          assert_query "SELECT CONCAT(question_id,':',activity_id) FROM english6.question" '1:1'
+          before_activity="$(sql -N -B -e "SELECT CONCAT(activity_id,':',lesson_id) FROM english6.activity")"
+          before_question="$(sql -N -B -e "SELECT CONCAT(question_id,':',activity_id) FROM english6.question")"
+          assert_query "SELECT COUNT(*) FROM english6.activity" 1
+          assert_query "SELECT COUNT(*) FROM english6.question" 1
           sql < backend/db/migrations/001_content_codes.sql
           assert_shape
-          assert_query "SELECT CONCAT(activity_id,':',lesson_id,':',code) FROM english6.activity" '1:1:U01-GS-A01'
-          assert_query "SELECT CONCAT(question_id,':',activity_id,':',code) FROM english6.question" '1:1:U01-GS-A01-Q01'
+          assert_query "SELECT CONCAT(activity_id,':',lesson_id,':',code) FROM english6.activity" "$before_activity:U01-GS-A01"
+          assert_query "SELECT CONCAT(question_id,':',activity_id,':',code) FROM english6.question" "$before_question:U01-GS-A01-Q01"
           assert_query "SELECT COUNT(*) FROM english6.answer_key WHERE question_id=1 AND accepted_value='A'" 1
           reject "UPDATE english6.activity SET content_json=JSON_ARRAY() WHERE activity_id=1" 'ck_activity_content_object'
           reject "UPDATE english6.question SET options_json=JSON_ARRAY() WHERE question_id=1" 'ck_question_options_object'
           reject "UPDATE english6.activity SET code='' WHERE activity_id=1" 'ck_activity_code'
-          reject "INSERT INTO english6.activity(lesson_id,code,sort_order,skill,grading_mode,activity_type,instruction,content_json) VALUES(1,'U01-GS-A01',2,'VOCAB','NONE','READ_ONLY','Test',JSON_OBJECT())" 'uq_activity_code'
+          reject "INSERT INTO english6.activity(lesson_id,code,sort_order,skill,grading_mode,activity_type,instruction,content_json) SELECT lesson_id,'U01-GS-A01',2,'VOCAB','NONE','READ_ONLY','Test',JSON_OBJECT() FROM english6.lesson WHERE code='U01-GS'" 'uq_activity_code'
           reject "INSERT INTO english6.question(activity_id,code,sort_order,prompt) VALUES(1,'U01-GS-A01-Q01',2,'Test')" 'uq_question_code'
           echo 'PASS: fresh install, migration, constraints, data preservation.'
