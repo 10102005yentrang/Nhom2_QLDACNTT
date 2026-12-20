@@ -93,5 +93,5 @@ Giữ 15 bảng, 19 FK; bổ sung 2 cột `activity.code VARCHAR(64) NOT NULL UN
 - Backfill lấy mã Lesson + sort_order hiện tại; cần đối chiếu lại trước lần nạp đầu tiên (không đổi mã đã được dùng).
 - DDL MySQL tự commit. Chạy thử trên bản sao trước và không chạy lại mù nếu migration dở dang.
 - Chạy `smoke_schema.sql` trên database phát triển sạch bằng MySQL client để kiểm tra đường ghi và đọc. Fixture hoàn toàn tự tạo, rollback cuối file. Kiểm tra cả thông tin schema (15 bảng/106 cột/19 FK); smoke chỉ kiểm tra happy-path, chưa bao phủ hết ràng buộc.
-- Data Dictionary/ERD hiện ghi 104 cột và chưa có hai cột code. Bản contract này là delta cần đồng bộ với các tài liệu thiết kế khi PR được duyệt; không tự thay đổi quyết định nghiệp vụ đang mở DD-01/TBD-02.
+- Data Dictionary v0.2 và ERD v0.5 trên nhánh fix/database-schema đã đồng bộ 15 bảng, 106 cột, 19 FK, hai mã code và ràng buộc JSON với schema đã PASS CI. Đây vẫn là bản draft chờ nhóm review; không tự đóng các quyết định nghiệp vụ DD-01/TBD-02.
 
