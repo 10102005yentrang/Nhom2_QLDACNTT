@@ -11,7 +11,7 @@ sửa xong phải xuất lại ảnh ở thư mục này để hai bản không 
 | 3 | Learning Process Flow | [03-learning-process-flow.png](03-learning-process-flow.png) |
 | 4 | Exercise Process Flow | [04-exercise-process-flow.png](04-exercise-process-flow.png) |
 | 5 | Progress Process Flow | [05-progress-process-flow.png](05-progress-process-flow.png) |
-| 6 | ERD | [06-erd.png](06-erd.png) |
+| 6 | ERD v0.5 (bản gốc) | [SystemDiagrams.drawio](../SystemDiagrams.drawio), trang 6; [PNG cũ](06-erd.png) |
 | 7 | System Architecture | [07-system-architecture.png](07-system-architecture.png) |
 
 ## 1. Stakeholder
@@ -30,7 +30,9 @@ sửa xong phải xuất lại ảnh ở thư mục này để hai bản không 
 ![Progress Process Flow](05-progress-process-flow.png)
 
 ## 6. ERD
-![ERD](06-erd.png)
+**PNG bên dưới là ảnh cũ, chưa phản ánh hai cột `activity.code` và `question.code`.** Bản chỉnh sửa v0.5 nằm tại trang 6 trong [SystemDiagrams.drawio](../SystemDiagrams.drawio). Khi nhóm duyệt, xuất lại trang 6 bằng draw.io để thay `06-erd.png`.
+
+![ERD (ảnh cũ)](06-erd.png)
 
 ## 7. System Architecture
 ![System Architecture](07-system-architecture.png)

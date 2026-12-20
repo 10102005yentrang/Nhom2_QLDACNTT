@@ -1,0 +1,116 @@
+name: Database schema validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - backend/db/**
+      - .github/workflows/database-schema.yml
+  pull_request:
+    paths:
+      - backend/db/**
+      - .github/workflows/database-schema.yml
+
+permissions:
+  contents: read
+
+jobs:
+  mysql84:
+    name: MySQL 8.4 fresh install and upgrade
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate schema on disposable MySQL 8.4
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Disposable CI database; not a real credential.
+          cid="$(docker run -d -e MYSQL_ROOT_PASSWORD=ci-only-password mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)"
+          cleanup() {
+            local rc=$?
+            if [ "$rc" -ne 0 ]; then docker logs "$cid" 2>&1 || true; fi
+            docker rm -f "$cid" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          ready=0
+          for n in {1..60}; do
+            if [ "$(docker inspect -f '{{.State.Running}}' "$cid")" != true ]; then
+              echo 'MySQL stopped during startup'; exit 1
+            fi
+            if docker exec -e MYSQL_PWD=ci-only-password "$cid" mysql --protocol=TCP -h 127.0.0.1 -uroot -e 'SELECT 1' >/dev/null 2>&1; then
+              ready=1; break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          sql() { docker exec -i -e MYSQL_PWD=ci-only-password "$cid" mysql -uroot --default-character-set=utf8mb4 "$@"; }
+          assert_query() {
+            local actual
+            actual="$(sql -N -B -e "$1")"
+            if [ "$actual" != "$2" ]; then
+              printf 'Expected: %s\nActual: %s\n' "$2" "$actual"
+              return 1
+            fi
+            printf 'PASS: %s\n' "$2"
+          }
+          reject() {
+            local output
+            if output="$(sql -e "$1" 2>&1)"; then
+              echo "Expected SQL rejection"; return 1
+            fi
+            echo "$output"
+            grep -q "$2" <<<"$output"
+          }
+          sql -e 'SELECT VERSION()'
+          assert_shape() {
+            assert_query "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='english6' AND table_type='BASE TABLE'" 15
+            assert_query "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='english6'" 106
+            assert_query "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema='english6'" 19
+            assert_query "SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema='english6' AND index_name IN ('uq_activity_code','uq_question_code') AND non_unique=0" 2
+            assert_query "SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema='english6' AND constraint_name IN ('ck_activity_code','ck_question_code','ck_activity_content_object','ck_question_options_object')" 4
+          }
+
+          echo '=== Fresh schema install ==='
+          sql < backend/db/schema.sql
+          sql < backend/db/seed_dev.sql
+          assert_shape
+          assert_query 'SELECT COUNT(*) FROM english6.unit' 4
+          assert_query 'SELECT COUNT(*) FROM english6.lesson' 12
+          sql < backend/db/smoke_schema.sql
+          assert_query 'SELECT COUNT(*) FROM english6.activity' 0
+          assert_query 'SELECT COUNT(*) FROM english6.question' 0
+
+          echo '=== Upgrade from original schema ==='
+          # Drop only this isolated, ephemeral CI database. Never run on member data.
+          sql -e 'DROP DATABASE english6'
+          git show 619322adb712d366b4f9a080a850e2be4e1dbee7:backend/db/schema.sql | sql
+          sql < backend/db/seed_dev.sql
+          sql <<'SQL'
+          USE english6;
+          INSERT INTO activity(lesson_id,sort_order,skill,grading_mode,activity_type,instruction,content_json,max_score)
+          SELECT lesson_id,1,'VOCAB','AUTO','MCQ','Test only',JSON_OBJECT(),1 FROM lesson WHERE code='U01-GS';
+          INSERT INTO question(activity_id,sort_order,prompt,options_json,points)
+          SELECT activity_id,1,'Test only',JSON_OBJECT(),1 FROM activity;
+          INSERT INTO answer_key(question_id,accepted_value,match_rule,is_primary,source_ref)
+          SELECT question_id,'A','EXACT',TRUE,'CI_FIXTURE' FROM question;
+          SQL
+          before_activity="$(sql -N -B -e "SELECT CONCAT(activity_id,':',lesson_id) FROM english6.activity")"
+          before_question="$(sql -N -B -e "SELECT CONCAT(question_id,':',activity_id) FROM english6.question")"
+          assert_query "SELECT COUNT(*) FROM english6.activity" 1
+          assert_query "SELECT COUNT(*) FROM english6.question" 1
+          sql < backend/db/migrations/001_content_codes.sql
+          assert_shape
+          assert_query "SELECT CONCAT(activity_id,':',lesson_id,':',code) FROM english6.activity" "$before_activity:U01-GS-A01"
+          assert_query "SELECT CONCAT(question_id,':',activity_id,':',code) FROM english6.question" "$before_question:U01-GS-A01-Q01"
+          assert_query "SELECT COUNT(*) FROM english6.answer_key WHERE question_id=1 AND accepted_value='A'" 1
+          reject "UPDATE english6.activity SET content_json=JSON_ARRAY() WHERE activity_id=1" 'ck_activity_content_object'
+          reject "UPDATE english6.question SET options_json=JSON_ARRAY() WHERE question_id=1" 'ck_question_options_object'
+          reject "UPDATE english6.activity SET code='' WHERE activity_id=1" 'ck_activity_code'
+          reject "INSERT INTO english6.activity(lesson_id,code,sort_order,skill,grading_mode,activity_type,instruction,content_json) SELECT lesson_id,'U01-GS-A01',2,'VOCAB','NONE','READ_ONLY','Test',JSON_OBJECT() FROM english6.lesson WHERE code='U01-GS'" 'uq_activity_code'
+          reject "INSERT INTO english6.question(activity_id,code,sort_order,prompt) VALUES(1,'U01-GS-A01-Q01',2,'Test')" 'uq_question_code'
+          echo 'PASS: fresh install, migration, constraints, data preservation.'

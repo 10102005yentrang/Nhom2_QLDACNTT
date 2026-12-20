@@ -1,8 +1,11 @@
 -- =====================================================================
 -- English 6 – Global Success | Cấu trúc database (MySQL 8.4)
--- Nguồn: docs/system-design/SystemDiagrams.drawio (trang "6. ERD"),
---        docs/system-design/DataDictionary.xlsx, docs/business-analysis/SRS.docx §6.
+-- Nguồn: docs/SystemDiagrams.drawio (trang "6. ERD"),
+--        docs/DataDictionary.xlsx, docs/SRS.docx §6.
+-- Bổ sung đề xuất theo FR-IMP-03 / BR-IMP-02: Activity, Question có code ổn định.
+-- Chi tiết hợp đồng JSON và nâng cấp DB hiện có: db/CONTENT_CONTRACT.md.
 -- 15 bảng: 8 bảng học liệu, 6 bảng dữ liệu học sinh, 1 bảng vận hành.
+-- Đây là schema khởi tạo mới; DB đã có bảng dùng migrations/001_content_codes.sql.
 --
 -- Quy ước:
 -- - Tên bảng viết thường (student, unit, ...) để chạy giống nhau trên
@@ -28,7 +31,7 @@ CREATE TABLE media_asset (
   media_type      ENUM('AUDIO','IMAGE') NOT NULL,
   track_code      VARCHAR(64)      NULL,      -- mã track SGK, vd. "1.02"; nên kèm tập để tránh trùng
   url             VARCHAR(2048)    NOT NULL,
-  public_id       VARCHAR(255)     NULL,      -- Cloudinary public_id (xóa/thay/biến đổi file). Chưa có trong DataDictionary.
+  public_id       VARCHAR(255)     NULL,      -- Cloudinary public_id (xóa/thay/biến đổi file).
                                               -- Cloudinary: IMAGE -> resource_type "image", AUDIO -> "video".
   duration_sec    DECIMAL(10,2)    NULL,
   license_status  VARCHAR(32)      NOT NULL DEFAULT 'PENDING',  -- quyền sử dụng (D2/D3, TBD-05)
@@ -76,21 +79,25 @@ CREATE TABLE lesson (
 CREATE TABLE activity (
   activity_id    BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   lesson_id      BIGINT UNSIGNED NOT NULL,
+  code           VARCHAR(64)     NOT NULL,   -- mã import ổn định, vd. U01-GS-A01
   sort_order     INT UNSIGNED    NOT NULL,   -- số bài trong SGK
   skill          VARCHAR(32)     NOT NULL,   -- 8 kỹ năng: VOCAB ... EVERYDAY
   grading_mode   ENUM('AUTO','SELF','NONE') NOT NULL,
   activity_type  VARCHAR(40)     NOT NULL,   -- dạng bài mở rộng theo SGK
   instruction    TEXT            NOT NULL,
-  content_json   JSON            NOT NULL,   -- required, published, media_refs (đề xuất thêm source_ref, checklist)
+  content_json   JSON            NOT NULL,   -- object; required, published, source_ref, verification_status, media_refs, checklist
   audio_id       BIGINT UNSIGNED NULL,
   max_score      DECIMAL(10,2)   NULL,       -- chỉ AUTO có điểm
   PRIMARY KEY (activity_id),
+  UNIQUE KEY uq_activity_code (code),
   UNIQUE KEY uq_activity_lesson_sort (lesson_id, sort_order),
   KEY ix_activity_audio (audio_id),
   CONSTRAINT fk_activity_lesson FOREIGN KEY (lesson_id)
     REFERENCES lesson (lesson_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT fk_activity_audio FOREIGN KEY (audio_id)
     REFERENCES media_asset (media_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT ck_activity_code CHECK (CHAR_LENGTH(TRIM(code)) > 0),
+  CONSTRAINT ck_activity_content_object CHECK (JSON_TYPE(content_json) = 'OBJECT'),
   CONSTRAINT ck_activity_max_score CHECK (max_score IS NULL OR max_score > 0)
 ) ENGINE=InnoDB;
 
@@ -98,14 +105,18 @@ CREATE TABLE activity (
 CREATE TABLE question (
   question_id   BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   activity_id   BIGINT UNSIGNED NOT NULL,
+  code          VARCHAR(96)     NOT NULL,    -- mã import ổn định, vd. U01-GS-A01-Q01
   sort_order    INT UNSIGNED    NOT NULL,
   prompt        TEXT            NOT NULL,
-  options_json  JSON            NULL,        -- lựa chọn hoặc cấu hình câu
+  options_json  JSON            NULL,        -- object cấu hình câu; lựa chọn, source_ref, verification_status
   points        DECIMAL(10,2)   NOT NULL DEFAULT 1,  -- trọng số (TBD-02)
   PRIMARY KEY (question_id),
+  UNIQUE KEY uq_question_code (code),
   UNIQUE KEY uq_question_activity_sort (activity_id, sort_order),
   CONSTRAINT fk_question_activity FOREIGN KEY (activity_id)
     REFERENCES activity (activity_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT ck_question_code CHECK (CHAR_LENGTH(TRIM(code)) > 0),
+  CONSTRAINT ck_question_options_object CHECK (options_json IS NULL OR JSON_TYPE(options_json) = 'OBJECT'),
   CONSTRAINT ck_question_points CHECK (points > 0)
 ) ENGINE=InnoDB;
 
@@ -113,7 +124,7 @@ CREATE TABLE question (
 CREATE TABLE answer_key (
   answer_id       BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   question_id     BIGINT UNSIGNED NOT NULL,
-  accepted_value  TEXT            NOT NULL,
+  accepted_value  TEXT            NOT NULL,                -- ID lựa chọn/đích hoặc văn bản; mỗi cặp/mục là một câu
   match_rule      ENUM('EXACT','NORMALIZED') NOT NULL DEFAULT 'EXACT',
   is_primary      BOOLEAN         NOT NULL DEFAULT FALSE,  -- tối đa 1 đáp án chính mỗi câu (kiểm tra khi import)
   source_ref      VARCHAR(255)    NOT NULL,                -- SGV/SGK, tập, trang, bài
@@ -218,7 +229,7 @@ CREATE TABLE attempt_answer (
   attempt_answer_id  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   attempt_id         BIGINT UNSIGNED NOT NULL,
   question_id        BIGINT UNSIGNED NOT NULL,
-  given_value        TEXT            NULL,
+  given_value        TEXT            NULL,     -- cùng quy ước biểu diễn với answer_key.accepted_value
   is_correct         BOOLEAN         NULL,     -- NULL khi còn nháp
   PRIMARY KEY (attempt_answer_id),
   UNIQUE KEY uq_attempt_answer (attempt_id, question_id),
