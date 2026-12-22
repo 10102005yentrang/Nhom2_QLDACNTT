@@ -1,0 +1,53 @@
+name: Team development environment
+on:
+  pull_request:
+    paths:
+      - 'compose.yaml'
+      - '.env.example'
+      - 'frontend/**'
+      - 'backend/**'
+      - '.github/workflows/team-dev.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Create local CI environment
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cp .env.example .env
+          sed -i "s/replace_with_local_password/$(openssl rand -hex 24)/;s/replace_with_local_root_password/$(openssl rand -hex 24)/" .env
+          docker compose config --quiet
+      - name: Build and start all services
+        run: docker compose up -d --build --wait --wait-timeout 240
+      - name: Verify Node, API, database and frontend proxy
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose ps
+          docker compose exec -T backend node --version
+          docker compose exec -T frontend node --version
+          curl --fail --silent --show-error http://127.0.0.1:3000/api/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const x=JSON.parse(s);if(x.status!=="ok"||x.db!=="ok")process.exit(1)})'
+          curl --fail --silent --show-error http://127.0.0.1:5173/api/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const x=JSON.parse(s);if(x.status!=="ok"||x.db!=="ok")process.exit(1)})'
+          curl --fail --silent --show-error http://127.0.0.1:5173/ -o /tmp/index.html
+          grep -q 'id="root"' /tmp/index.html
+          curl --fail --silent --show-error http://127.0.0.1:5173/api/units | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).data.length!==4)process.exit(1)})'
+          curl --fail --silent --show-error http://127.0.0.1:5173/api/units/1/lessons | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).data.length!==8)process.exit(1)})'
+      - name: Typecheck and build existing frontend
+        run: docker compose exec -T frontend npm run build
+      - name: Frontend tests
+        run: docker compose exec -T frontend npm test
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=100
+      - name: Clean disposable CI containers
+        if: always()
+        run: docker compose down -v

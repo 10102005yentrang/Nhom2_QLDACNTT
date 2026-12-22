@@ -1,8 +1,18 @@
 .omni/
 .claude/
-.github/
 .cursor/
 .kiro/
 .agents/
 .env.omni
 .omni/collector.json
+
+# Local credentials and generated files
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+graphify-out/
+*.log
+.DS_Store
