@@ -33,6 +33,20 @@ Không sao chép đè .env nếu đã có. Nếu môi trường cũ trên máy s
 
 Thay BACKEND_PORT/FRONTEND_PORT trong .env nếu host đang dùng cổng đó. Trong container backend luôn là 4000, frontend 5173. MySQL lưu trong named volume; schema và seed demo tự chạy lần đầu khi volume trống. DB hiện có cần backup và migration đúng phiên bản; **không dùng down -v trên DB có dữ liệu**.
 
+### Xử lý trùng port (không xóa database)
+
+Nếu đã có project khác chiếm 3000 hoặc 5173, chọn port host trống trên máy (ví dụ BACKEND_PORT=3001, FRONTEND_PORT=5180 trong **file .env cá nhân**). Trên Windows, kiểm tra bằng `netstat -ano` hoặc PowerShell `Get-NetTCPConnection` (port không có listener vẫn có thể được Windows giữ chỗ). Nếu báo lỗi **port is already allocated** / **ports are not available**, thử một port trống khác. Không thay port nội bộ và không chỉnh compose.yaml.
+
+Nếu build đã xong mà frontend không khởi động do xung đột port, sửa .env, rồi chạy lại với **đúng tên project đang kiểm thử**:
+
+```bash
+docker compose -p english6-team-test up -d --wait
+docker compose -p english6-team-test ps -a
+bash scripts/smoke-dev-seed.sh -p english6-team-test
+```
+
+Nếu dùng project mặc định thì bỏ `-p english6-team-test` ở cả ba lệnh. Script smoke kiểm tra 3 container healthy, frontend HTML, health của backend/DB trực tiếp và qua proxy, 4 Unit/8 Lesson Unit 1 mẫu (chỉ dùng với DB khởi tạo từ seed_dev.sql; không áp dụng số lượng đó cho DB đã import học liệu thật). Script tự lấy port host từ Docker, không cần Node trên host và không in mật khẩu. Nếu frontend chưa healthy, xem `docker compose -p english6-team-test logs --tail=50 frontend`. Không reset database hoặc dừng môi trường khác để xử lý lỗi port.
+
 ### Lệnh thường dùng
 
 ```bash

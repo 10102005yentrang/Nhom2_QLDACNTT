@@ -7,6 +7,7 @@ on:
       - 'frontend/**'
       - 'backend/**'
       - '.github/workflows/team-dev.yml'
+      - 'scripts/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,22 +33,46 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          docker compose ps
           docker compose exec -T backend node --version
           docker compose exec -T frontend node --version
-          curl --fail --silent --show-error http://127.0.0.1:3000/api/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const x=JSON.parse(s);if(x.status!=="ok"||x.db!=="ok")process.exit(1)})'
-          curl --fail --silent --show-error http://127.0.0.1:5173/api/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const x=JSON.parse(s);if(x.status!=="ok"||x.db!=="ok")process.exit(1)})'
-          curl --fail --silent --show-error http://127.0.0.1:5173/ -o /tmp/index.html
-          grep -q 'id="root"' /tmp/index.html
-          curl --fail --silent --show-error http://127.0.0.1:5173/api/units | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).data.length!==4)process.exit(1)})'
-          curl --fail --silent --show-error http://127.0.0.1:5173/api/units/1/lessons | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).data.length!==8)process.exit(1)})'
+          bash scripts/smoke-dev-seed.sh
       - name: Typecheck and build existing frontend
         run: docker compose exec -T frontend npm run build
       - name: Frontend tests
         run: docker compose exec -T frontend npm test
+      - name: Exercise occupied frontend port and recovery with isolated project
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cp .env .env.alt
+          sed -i 's/^BACKEND_PORT=.*/BACKEND_PORT=3001/;s/^FRONTEND_PORT=.*/FRONTEND_PORT=5173/' .env.alt
+          alt=(docker compose --env-file .env.alt -p english6-ci-alt)
+          "${alt[@]}" config --quiet
+          # Primary dev stack already binds 5173. Deliberately trigger the same class of port collision.
+          if "${alt[@]}" up -d --build --wait --wait-timeout 240 >/tmp/alt-port-conflict.log 2>&1; then
+            echo 'Expected frontend host port collision'; exit 1
+          fi
+          grep -Ei 'port is already allocated|address already in use|ports are not available|failed to bind' /tmp/alt-port-conflict.log
+          db_id="$("${alt[@]}" ps -q db)"
+          test -n "$db_id"
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$db_id")" = healthy
+          # Change only the local frontend host port; keep this DB/volume intact and reuse built images.
+          sed -i 's/^FRONTEND_PORT=.*/FRONTEND_PORT=5180/' .env.alt
+          "${alt[@]}" config --quiet
+          "${alt[@]}" up -d --wait --wait-timeout 240
+          test "$db_id" = "$("${alt[@]}" ps -q db)"
+          bash scripts/smoke-dev-seed.sh --env-file .env.alt -p english6-ci-alt
+          # Both independent local projects must still be usable.
+          bash scripts/smoke-dev-seed.sh
+          curl -fsS -D - -o /dev/null -H 'Origin: http://localhost:5180' http://127.0.0.1:3001/api/health | tr -d '\r' | grep -i '^Access-Control-Allow-Origin: http://localhost:5180$'
+          echo 'PASS: port conflict recovery, isolated project and unchanged database'
       - name: Service logs on failure
         if: failure()
-        run: docker compose logs --no-color --tail=100
+        run: |
+          docker compose logs --no-color --tail=100
+          if [ -f .env.alt ]; then docker compose --env-file .env.alt -p english6-ci-alt logs --no-color --tail=100 || true; fi
       - name: Clean disposable CI containers
         if: always()
-        run: docker compose down -v
+        run: |
+          if [ -f .env.alt ]; then docker compose --env-file .env.alt -p english6-ci-alt down -v; fi
+          docker compose down -v
