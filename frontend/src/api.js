@@ -19,6 +19,7 @@ export async function api(path, body) {
     })
   } catch { throw new ApiError(0, offline) }
   const data = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(response.status, data?.error ?? offline)
+  // The Express backend sends { error: { code, message } }; the demo server sends { error: 'text' }.
+  if (!response.ok) throw new ApiError(response.status, data?.error?.message ?? data?.error ?? offline)
   return data
 }

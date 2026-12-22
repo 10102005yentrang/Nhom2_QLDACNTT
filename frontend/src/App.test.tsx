@@ -106,6 +106,13 @@ describe('sign-in on the app server', () => {
     expect(window.location.pathname).toBe('/dang-nhap')
   })
 
+  it('shows the message of a structured backend error', async () => {
+    server({ '/api/login': () => [404, { error: { code: 'NOT_FOUND', message: 'Không có route POST /api/login' } }] })
+    await renderAt('/dang-nhap')
+    await login()
+    expect((await screen.findByRole('alert')).textContent).toBe('Không có route POST /api/login')
+  })
+
   it('says so when the app server is not running', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
     await renderAt('/dang-nhap')
