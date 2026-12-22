@@ -1,0 +1,47 @@
+name: Content import pipeline
+on:
+  pull_request:
+    paths:
+      - 'backend/db/**'
+      - '.github/workflows/content-import.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/db/**'
+      - '.github/workflows/content-import.yml'
+permissions:
+  contents: read
+jobs:
+  importer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Python dependencies and offline tests
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          python3 -m venv /tmp/english6-import-venv
+          /tmp/english6-import-venv/bin/pip install -r backend/db/content_import/requirements.txt
+          cd backend/db/content_import
+          /tmp/english6-import-venv/bin/python -m unittest -v test_import_content
+      - name: MySQL 8.4 transaction, repeat import and rollback test
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cid="$(docker run -d -p 127.0.0.1::3306 -e MYSQL_ROOT_PASSWORD=ci-root-only -e MYSQL_USER=fixture_app -e MYSQL_PASSWORD=ci-fixture-only -e MYSQL_DATABASE=english6 mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac)"
+          cleanup() { local rc=$?; if [ "$rc" -ne 0 ]; then docker logs "$cid" 2>&1 || true; fi; docker rm -f "$cid" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          ready=0
+          for n in {1..60}; do
+            if docker exec -e MYSQL_PWD=ci-root-only "$cid" mysql --protocol=TCP -h 127.0.0.1 -uroot -e 'SELECT 1' >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          docker exec -i -e MYSQL_PWD=ci-root-only "$cid" mysql -uroot --default-character-set=utf8mb4 < backend/db/schema.sql
+          export DB_HOST=127.0.0.1 DB_PORT="$(docker port "$cid" 3306/tcp | sed 's/.*://')" DB_NAME=english6 DB_USER=fixture_app DB_PASSWORD=ci-fixture-only IMPORT_DISPOSABLE_DB=YES RUN_MYSQL_TEST=1
+          cd backend/db/content_import
+          /tmp/english6-import-venv/bin/python -m unittest -v test_import_content
