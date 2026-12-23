@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": "2.1.0-staging"
+    },
+    "dataset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "const": "PRIVATE_STAGING_ONLY"
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "question_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "source_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          },
+          "source_match_rule": {
+            "enum": [
+              "EXACT_ID",
+              "NORMALIZED_TEXT",
+              "UNORDERED_ID_SET",
+              "NORMALIZED_FIELDS"
+            ]
+          },
+          "accepted_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "match_rule": {
+            "enum": [
+              "EXACT",
+              "NORMALIZED",
+              null
+            ]
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "source_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "review_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "activity_group_deferred": {
+            "type": "boolean"
+          },
+          "import_eligible": {
+            "const": false
+          }
+        },
+        "required": [
+          "question_code",
+          "source_value",
+          "source_match_rule",
+          "accepted_value",
+          "match_rule",
+          "is_primary",
+          "source_ref",
+          "enabled",
+          "review_status",
+          "activity_group_deferred",
+          "import_eligible"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "source_match_rule": {
+                  "const": "EXACT_ID"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "source_value": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "accepted_value": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "match_rule": {
+                  "const": "EXACT"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "source_match_rule": {
+                  "const": "NORMALIZED_TEXT"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "source_value": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "accepted_value": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "match_rule": {
+                  "const": "NORMALIZED"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "source_match_rule": {
+                  "const": "UNORDERED_ID_SET"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "source_value": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "accepted_value": {
+                  "type": "null"
+                },
+                "match_rule": {
+                  "const": null
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "source_match_rule": {
+                  "const": "NORMALIZED_FIELDS"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "source_value": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "accepted_value": {
+                  "type": "null"
+                },
+                "match_rule": {
+                  "const": null
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "self_references": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "media_internal": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "open_issues": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "activity_notes": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "dataset_id",
+    "status",
+    "answers",
+    "self_references",
+    "media_internal",
+    "sources",
+    "open_issues",
+    "activity_notes"
+  ],
+  "additionalProperties": false
+}

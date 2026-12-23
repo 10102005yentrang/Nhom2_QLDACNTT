@@ -1,0 +1,667 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format_version": {
+      "const": "2.1.0-staging"
+    },
+    "dataset_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "const": "STAGING_ONLY"
+    },
+    "source_format": {
+      "const": "2.0.0"
+    },
+    "unit": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "volume": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "unit_type": {
+          "enum": [
+            "UNIT",
+            "REVIEW"
+          ]
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sort_order": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "is_published": {
+          "const": false
+        }
+      },
+      "required": [
+        "code",
+        "volume",
+        "unit_type",
+        "number",
+        "title",
+        "sort_order",
+        "is_published"
+      ],
+      "additionalProperties": false
+    },
+    "lesson_code_map": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dataset_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "database_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "lesson_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "dataset_code",
+          "database_code",
+          "lesson_type"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "unit_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12
+          },
+          "lesson_type": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "page_from": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "page_to": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sort_order": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "code",
+          "unit_code",
+          "lesson_type",
+          "title",
+          "page_from",
+          "page_to",
+          "sort_order"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "activities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "lesson_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "sort_order": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "skill": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "grading_mode": {
+                "enum": [
+                  "AUTO",
+                  "SELF",
+                  "NONE"
+                ]
+              },
+              "activity_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "instruction": {
+                "type": "string",
+                "minLength": 1
+              },
+              "content_json": {
+                "type": "object",
+                "properties": {
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "published": {
+                    "const": false
+                  },
+                  "verification_status": {
+                    "const": "PENDING"
+                  },
+                  "source_ref": {
+                    "type": "object",
+                    "properties": {
+                      "book": {
+                        "enum": [
+                          "SGK",
+                          "DEV_FIXTURE"
+                        ]
+                      },
+                      "volume": {
+                        "enum": [
+                          1,
+                          2
+                        ]
+                      },
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "activity": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "citation": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "book",
+                      "volume",
+                      "page",
+                      "activity",
+                      "citation"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "teacher_source_ref": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "widget": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "blocks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "checklist": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "media_refs": {
+                    "const": []
+                  },
+                  "completion": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "required",
+                  "published",
+                  "verification_status",
+                  "source_ref",
+                  "teacher_source_ref",
+                  "widget",
+                  "blocks",
+                  "checklist",
+                  "media_refs",
+                  "completion"
+                ],
+                "additionalProperties": true
+              },
+              "audio_id": {
+                "type": "null"
+              },
+              "max_score": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "code",
+              "lesson_code",
+              "sort_order",
+              "skill",
+              "grading_mode",
+              "activity_type",
+              "instruction",
+              "content_json",
+              "audio_id",
+              "max_score"
+            ],
+            "additionalProperties": false
+          },
+          "source_activity_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_lesson_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_review_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "media_manifest": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "missing_required_media": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "pending_decisions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "import_eligible": {
+            "const": false
+          }
+        },
+        "required": [
+          "row",
+          "source_activity_type",
+          "source_lesson_code",
+          "source_review_status",
+          "media_manifest",
+          "missing_required_media",
+          "pending_decisions",
+          "blockers",
+          "import_eligible"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 96
+              },
+              "activity_code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "sort_order": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1
+              },
+              "points": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "options_json": {
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "SINGLE_CHOICE",
+                          "TEXT",
+                          "MULTI_CHOICE",
+                          "MULTI_FIELD"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "source_ref": {
+                    "type": "object",
+                    "properties": {
+                      "book": {
+                        "enum": [
+                          "SGK",
+                          "DEV_FIXTURE"
+                        ]
+                      },
+                      "volume": {
+                        "enum": [
+                          1,
+                          2
+                        ]
+                      },
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "activity": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "citation": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "book",
+                      "volume",
+                      "page",
+                      "activity",
+                      "citation"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "verification_status": {
+                    "const": "PENDING"
+                  }
+                },
+                "required": [
+                  "input",
+                  "source_ref",
+                  "verification_status"
+                ],
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "code",
+              "activity_code",
+              "sort_order",
+              "prompt",
+              "points",
+              "options_json"
+            ],
+            "additionalProperties": false
+          },
+          "input_type": {
+            "enum": [
+              "SINGLE_CHOICE",
+              "TEXT",
+              "MULTI_CHOICE",
+              "MULTI_FIELD"
+            ]
+          },
+          "source_match_rule": {
+            "enum": [
+              "EXACT_ID",
+              "NORMALIZED_TEXT",
+              "UNORDERED_ID_SET",
+              "NORMALIZED_FIELDS"
+            ]
+          },
+          "target_match_rule": {
+            "enum": [
+              "EXACT",
+              "NORMALIZED",
+              null
+            ]
+          },
+          "activity_group_deferred": {
+            "type": "boolean"
+          },
+          "import_eligible": {
+            "const": false
+          }
+        },
+        "required": [
+          "row",
+          "input_type",
+          "source_match_rule",
+          "target_match_rule",
+          "activity_group_deferred",
+          "import_eligible"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "media_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "media_type": {
+            "enum": [
+              "AUDIO",
+              "IMAGE"
+            ]
+          },
+          "track_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "license_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ready_for_database": {
+            "type": "boolean"
+          },
+          "public_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "media_code",
+          "media_type",
+          "track_code",
+          "url",
+          "duration_sec",
+          "license_status",
+          "status",
+          "source_ref",
+          "ready_for_database"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "can_do_items": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "vocabulary": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "policy": {
+      "type": "object"
+    },
+    "deferred_auto_activities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "activity_code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unsupported_question_codes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "whole_activity_question_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "activity_code",
+          "unsupported_question_codes",
+          "whole_activity_question_count",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "format_version",
+    "dataset_id",
+    "status",
+    "source_format",
+    "unit",
+    "lesson_code_map",
+    "lessons",
+    "activities",
+    "questions",
+    "resources",
+    "can_do_items",
+    "vocabulary",
+    "policy",
+    "deferred_auto_activities"
+  ],
+  "additionalProperties": false
+}
