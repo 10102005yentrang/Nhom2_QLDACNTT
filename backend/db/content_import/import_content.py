@@ -2,7 +2,7 @@
 import argparse, copy, hashlib, json, os, re, sys, unicodedata
 from collections import Counter, defaultdict
 from pathlib import Path
-from urllib.parse import urlparse
+from resource_review import validate_links, ready_media
 from jsonschema import Draft202012Validator
 
 HERE=Path(__file__).resolve().parent
@@ -56,7 +56,7 @@ def assert_no_private(node):
     elif isinstance(node,list):
         for v in node:assert_no_private(v)
 
-def compile_pair(c,p):
+def compile_pair(c,p,review=None,media_root=None):
     validate_schema(c,'mysql-staging-content.schema.json');validate_schema(p,'mysql-staging-server-only.schema.json');c=copy.deepcopy(c);p=copy.deepcopy(p)
     require(c['dataset_id']==p['dataset_id'],'dataset mismatch');assert_no_private(c)
     unit=copy.deepcopy(c['unit']);code(unit['code']);require(unit['sort_order']>0,'invalid unit order')
@@ -70,12 +70,8 @@ def compile_pair(c,p):
         for x in rows.values():
             pair=(x[fk],x['sort_order']);require(pair not in seen and x[fk] in parents,'parent/order conflict');seen.add(pair)
     media_internal=unique(p['media_internal'],'media_code'); require(set(media_internal)==set(resources),'resource metadata mismatch')
-    ready={};missing=[]
-    for rid,m in resources.items():
-        valid=m['status']=='READY' and m['license_status']=='APPROVED' and isinstance(m['url'],str) and urlparse(m['url']).scheme=='https' and bool(urlparse(m['url']).netloc) and m.get('public_id')=='english6/'+rid
-        if valid:ready[rid]=m
-        else:missing.append(rid)
-        require(m['ready_for_database']==bool(valid),'media readiness inconsistent')
+    links=validate_links(c,resources,acts,questions,require)
+    ready=ready_media(c,require,review,media_root);missing=sorted(set(resources)-set(ready))
     qa=defaultdict(list)
     for x in questions.values():qa[x['activity_code']].append(x)
     grouped=defaultdict(list);enabled=0
@@ -97,8 +93,10 @@ def compile_pair(c,p):
         if mode=='AUTO':require(qa[ac] and not items and a['max_score']==sum(q['points'] for q in qa[ac]),'invalid AUTO weights/shape')
         else:require(not qa[ac] and a['max_score'] is None,'non-AUTO has points/questions')
         require(mode=='SELF' or not items,'unexpected SELF items')
-        refs=unique(meta['media_manifest'],'media_code');require(set(refs)<=set(resources),'orphan media')
-        if any(r['required'] and rid not in ready for rid,r in refs.items()):required_blocked.append(ac)
+        refs=links[ac]
+        unresolved={rid for rid,r in refs.items() if r['required'] and rid not in ready}
+        require(set(meta['missing_required_media'])==unresolved and len(meta['missing_required_media'])==len(unresolved),'stale activity resource blockers')
+        if unresolved:required_blocked.append(ac)
         maps=[{**r,'media_code':rid} for rid,r in refs.items() if rid in ready]
         activity_rows.append({'row':data,'resolved_resources':maps})
         for b in cj['blocks']:
@@ -109,7 +107,7 @@ def compile_pair(c,p):
     unique(c['can_do_items'],'can_do_code');unique(c['vocabulary'],'vocab_code')
     require(len({x['sort_order'] for x in c['can_do_items']})==len(c['can_do_items']),'duplicate Can Do order')
     require(len({(x['word'].casefold(),(x['part_of_speech'] or '').casefold()) for x in c['vocabulary']})==len(c['vocabulary']),'duplicate vocabulary natural key')
-    stats={'lessons':len(lessons),'activities':len(acts),'questions':len(questions),'enabled_answers':enabled,'disabled_answers':len(p['answers'])-enabled,'codecs':dict(Counter(x['source_match_rule'] for x in c['questions'])),'resources':len(resources),'ready_resources':len(ready),'missing_resources':len(missing),'required_media_blocked_activities':len(required_blocked),'self_items':len(self_codes),'can_do':len(c['can_do_items']),'vocabulary':len(c['vocabulary'])}
+    stats={'lessons':len(lessons),'activities':len(acts),'questions':len(questions),'enabled_answers':enabled,'disabled_answers':len(p['answers'])-enabled,'codecs':dict(Counter(x['source_match_rule'] for x in c['questions'])),'resources':len(resources),'ready_resources':len(ready),'missing_resources':len(missing),'required_media_blocked_activities':len(required_blocked),'resource_links':sum(len(x) for x in links.values()),'required_resources':len({rid for x in links.values() for rid,r in x.items() if r['required']} | {v['audio_code'] for v in c['vocabulary'] if v.get('audio_code')}),'question_media_links':sum('pending_media_code' in q['options_json'] for q in questions.values()),'self_items':len(self_codes),'can_do':len(c['can_do_items']),'vocabulary':len(c['vocabulary'])}
     fixture=c['dataset_id'].startswith('dev-fixture-') and unit['code'].startswith('DEV-') and all(a['review_status']=='DEV_FIXTURE' and a['source_ref']=='DEV_FIXTURE' for a in p['answers']) and bool(p['sources']) and all(x.get('source_ref')=='DEV_FIXTURE' for x in p['sources']) and all(x['content_json']['source_ref']['book']=='DEV_FIXTURE' for x in acts.values()) and all(x['options_json']['source_ref']['book']=='DEV_FIXTURE' for x in questions.values()) and not required_blocked and not missing
     plan={'unit':unit,'lessons':list(lessons.values()),'activities':activity_rows,'questions':list(questions.values()),'answers':dict(grouped),'media':list(ready.values()),'vocabulary':c['vocabulary'],'can_do':c['can_do_items'],'fixture_eligible':fixture,'stats':stats}
     return plan
@@ -150,10 +148,14 @@ def apply_fixture(plan,digest):
         aids={}
         for a in plan['activities']:
             r=copy.deepcopy(a['row']);r['lesson_id']=lids[r.pop('lesson_code')];resolved=[{k:v for k,v in m.items() if k!='media_code'}|{'media_id':mids[m['media_code']]} for m in a['resolved_resources']];r['content_json']['media_refs']=resolved
+            for b in r['content_json']['blocks']:
+                if 'media_ref' in b:b['media_id']=mids[b.pop('media_ref')]
             # Audio playing is explicit role/visibility in content_json, no implicit primary guess.
             aids[r['code']]=ensure('activity','activity_id',{'code':r['code']},r)
         for q in plan['questions']:
-            r=copy.deepcopy(q);r['activity_id']=aids[r.pop('activity_code')];qid=ensure('question','question_id',{'code':r['code']},r)
+            r=copy.deepcopy(q);r['activity_id']=aids[r.pop('activity_code')];options=r['options_json'];rid=options.pop('pending_media_code',None)
+            if rid is not None:options['media_id']=mids[rid]
+            qid=ensure('question','question_id',{'code':r['code']},r)
             wanted=plan['answers'][q['code']];cur.execute('SELECT accepted_value,match_rule,is_primary,source_ref FROM answer_key WHERE question_id=%s FOR UPDATE',(qid,));old=cur.fetchall()
             # SQL collation must not define key equality. Compare Python strings exactly.
             def norm_answer(a):return (a['accepted_value'],a['match_rule'],bool(a['is_primary']),a['source_ref'])
@@ -178,9 +180,9 @@ def apply_fixture(plan,digest):
         cur.close();conn.close()
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('content');parser.add_argument('server_only');parser.add_argument('--apply-fixture',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('content');parser.add_argument('server_only');parser.add_argument('--apply-fixture',action='store_true');parser.add_argument('--resource-review');parser.add_argument('--media-root');args=parser.parse_args()
     try:
-        c,p,d=read_pair(args.content,args.server_only);plan=compile_pair(c,p);report={'status':'PASS_DRY_RUN','checksum':d,**plan['stats'],'real_import_allowed':False,'fixture_eligible':plan['fixture_eligible']}
+        c,p,d=read_pair(args.content,args.server_only);review=json.loads(Path(args.resource_review).read_bytes(),object_pairs_hook=strict_pairs) if args.resource_review else None;plan=compile_pair(c,p,review,args.media_root);report={'status':'PASS_DRY_RUN','checksum':d,**plan['stats'],'real_import_allowed':False,'fixture_eligible':plan['fixture_eligible']}
         if args.apply_fixture:report['changes']=apply_fixture(plan,d);report['status']='PASS_FIXTURE_IMPORT'
         print(json.dumps(report,ensure_ascii=False));return 0
     except Exception as e:

@@ -1,7 +1,8 @@
 """Synthetic fixture and tests; no copyrighted learning content."""
-import copy, json, os, sys, unittest
+import copy, hashlib, json, os, sys, tempfile, unittest, zipfile
 from pathlib import Path
 from import_content import compile_pair, encode, Invalid, apply_fixture, canonical, read_pair
+from resource_review import template, archive_inventory
 
 def fixture():
     source={'book':'DEV_FIXTURE','volume':1,'page':1,'activity':'synthetic','citation':'DEV_FIXTURE'}
@@ -22,6 +23,86 @@ def fixture():
         private['answers'].append(dict(question_code=ic,source_value=value,source_match_rule=rule,accepted_value=old_value,match_rule=old_match,is_primary=True,source_ref='DEV_FIXTURE',enabled=True,review_status='DEV_FIXTURE',activity_group_deferred=old_match is None,import_eligible=False))
     private['self_references']=[dict(item_code='DEV-TEST-GS-A02-S01',activity_code='DEV-TEST-GS-A02',model='Test only')]
     return content,private
+
+def image_fixture(ready=False):
+    c,p=fixture()
+    r=dict(media_code='DEV-IMG01',media_type='IMAGE',track_code=None,url=None,duration_sec=None,license_status='PENDING',status='REPLACEMENT_REQUIRED',source_ref='DEV_FIXTURE',ready_for_database=False)
+    c['resources']=[r];p['media_internal']=[dict(media_code=r['media_code'],description='Synthetic image',source_ref='DEV_FIXTURE')]
+    a=c['activities'][0];a['media_manifest']=[dict(media_code=r['media_code'],required=True,visibility='BEFORE_SUBMIT',role='QUESTION_IMAGE')]
+    a['missing_required_media']=[r['media_code']]
+    c['questions'][0]['row']['options_json']['pending_media_code']=r['media_code']
+    if ready:
+        # A syntactically valid, synthetic-only URL; not a real uploaded resource.
+        r.update(status='READY',license_status='APPROVED',ready_for_database=True,public_id='english6/DEV-IMG01',url='https://res.cloudinary.com/synthetic-fixture/image/upload/v1/english6/DEV-IMG01.png')
+        a['missing_required_media']=[]
+    return c,p
+
+
+def fixture_evidence(c,path):
+    # Minimal synthetic PNG. Integrity check does not assert a remote asset exists.
+    import base64
+    data=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X3XcAAAAASUVORK5CYII=')
+    (Path(path)/'fixture.png').write_bytes(data)
+    review=template(c);m=c['resources'][0]
+    review['resources'][0].update(review_status='APPROVED',content_check='PASS',rights_check='APPROVED',reviewer='DEV_FIXTURE',reviewed_at='2026-01-01',rights_evidence_ref='DEV_FIXTURE',local_file='fixture.png',sha256=hashlib.sha256(data).hexdigest(),size_bytes=len(data),url=m['url'],public_id=m['public_id'])
+    return review
+
+
+class TestResourceContract(unittest.TestCase):
+    def test_pending_required(self):
+        c,p=image_fixture();plan=compile_pair(c,p)
+        self.assertEqual(plan['stats']['required_media_blocked_activities'],1)
+        self.assertEqual(plan['stats']['question_media_links'],1)
+        self.assertEqual(plan['stats']['ready_resources'],0)
+        self.assertFalse(plan['fixture_eligible'])
+    def test_invalid_question_binding(self):
+        c,p=image_fixture();c['questions'][0]['row']['options_json']['pending_media_code']='DEV-NOT-PRESENT'
+        self.assertRaises(Invalid,compile_pair,c,p)
+    def test_wrong_role_and_visibility(self):
+        for key,value in [('role','AUDIO'),('visibility','AFTER_SUBMIT'),('required',False),('role','UNKNOWN')]:
+            with self.subTest(key=key,value=value):
+                c,p=image_fixture();c['activities'][0]['media_manifest'][0][key]=value
+                self.assertRaises(Invalid,compile_pair,c,p)
+    def test_missing_linked_question(self):
+        c,p=image_fixture();c['questions'][0]['row']['options_json'].pop('pending_media_code')
+        self.assertRaises(Invalid,compile_pair,c,p)
+    def test_stale_blocker(self):
+        c,p=image_fixture();c['activities'][0]['missing_required_media']=[]
+        self.assertRaises(Invalid,compile_pair,c,p)
+    def test_pending_url_forbidden(self):
+        c,p=image_fixture();c['resources'][0]['url']='https://example.invalid/file.png'
+        self.assertRaises(Invalid,compile_pair,c,p)
+    def test_ready_requires_review(self):
+        c,p=image_fixture(True)
+        self.assertRaises(Invalid,compile_pair,c,p)
+    def test_review_and_hash(self):
+        c,p=image_fixture(True)
+        with tempfile.TemporaryDirectory() as path:
+            review=fixture_evidence(c,path)
+            self.assertEqual(compile_pair(c,p,review,path)['stats']['ready_resources'],1)
+            self.assertRaises(Invalid,compile_pair,c,p,review)
+            for field,value in [('sha256','0'*64),('rights_check','PENDING'),('local_file','../fixture.png'),('source_ref','OTHER'),('url','https://example.invalid/file.png')]:
+                with self.subTest(field=field):
+                    bad=copy.deepcopy(review);bad['resources'][0][field]=value
+                    self.assertRaises(Invalid,compile_pair,c,p,bad,path)
+            c['resources'][0]['url']='https://example.invalid/english6/DEV-IMG01.png'
+            self.assertRaises(Invalid,compile_pair,c,p,review,path)
+    def test_wrong_block_reference(self):
+        c,p=image_fixture();c['activities'][0]['row']['content_json']['blocks']=[dict(type='IMAGE',media_ref='DEV-IMG01')]
+        self.assertRaises(Invalid,compile_pair,c,p)
+    def test_archive_candidate_not_approval(self):
+        c,p=fixture();c['resources']=[dict(media_code='DEV-AUD01',media_type='AUDIO',track_code='V1-TR02')]
+        with tempfile.TemporaryDirectory() as path:
+            archive=Path(path)/'test.zip'
+            with zipfile.ZipFile(archive,'w') as z:
+                z.writestr('Volume1/Track 02.mp3',b'synthetic')
+                z.writestr('Volume2/Track 02.mp3',b'synthetic')
+                z.writestr('Volume1/Track 020.mp3',b'synthetic')
+            report=archive_inventory(archive,c)
+            self.assertEqual(report['audio_entries'],3)
+            self.assertEqual(len(report['tracks'][0]['candidate_members']),2)
+            self.assertEqual(report['tracks'][0]['status'],'CANDIDATE_ONLY')
+
 
 class TestContract(unittest.TestCase):
     def test_four_codecs(self):
@@ -49,14 +130,17 @@ class TestContract(unittest.TestCase):
 class TestMySQL(unittest.TestCase):
     def test_transaction_idempotency_rollback(self):
         import mysql.connector
-        c,p=fixture();plan=compile_pair(c,p);first=apply_fixture(plan,'1'*64);self.assertEqual(first['question_inserted'],4);self.assertEqual(first['answer_key_inserted'],4);second=apply_fixture(plan,'1'*64);self.assertEqual(second['question_unchanged'],4);self.assertEqual(second['answer_key_unchanged'],4);self.assertFalse(any(k.endswith('_inserted') for k in second))
+        c,p=image_fixture(True)
+        with tempfile.TemporaryDirectory() as path:
+            review=fixture_evidence(c,path);plan=compile_pair(c,p,review,path)
+        first=apply_fixture(plan,'1'*64);self.assertEqual(first['question_inserted'],4);self.assertEqual(first['answer_key_inserted'],4);second=apply_fixture(plan,'1'*64);self.assertEqual(second['question_unchanged'],4);self.assertEqual(second['answer_key_unchanged'],4);self.assertFalse(any(k.endswith('_inserted') for k in second))
         bad=copy.deepcopy(plan);bad['unit']['title']='Conflicting title';self.assertRaises(Invalid,apply_fixture,bad,'2'*64)
         # Conflict occurs after a new Unit/lesson are inserted; entire transaction must roll back.
         late=copy.deepcopy(plan);late['unit'].update(code='DEV-NEW',sort_order=2);late['lessons'][0].update(code='DEV-NEW-GS',unit_code='DEV-NEW');
         for x in late['activities']:x['row']['lesson_code']='DEV-NEW-GS'
         self.assertRaises(Invalid,apply_fixture,late,'3'*64)
         conn=mysql.connector.connect(host=os.environ['DB_HOST'],port=int(os.environ['DB_PORT']),user=os.environ['DB_USER'],password=os.environ['DB_PASSWORD'],database=os.environ['DB_NAME']);cur=conn.cursor()
-        for sql,expected in [('SELECT COUNT(*) FROM unit',1),('SELECT COUNT(*) FROM lesson',1),('SELECT COUNT(*) FROM activity',3),('SELECT COUNT(*) FROM question',4),('SELECT COUNT(*) FROM answer_key',4),('SELECT COUNT(*) FROM vocabulary',1),('SELECT COUNT(*) FROM can_do_item',1),("SELECT COUNT(*) FROM content_import_log WHERE status='OK'",2),("SELECT COUNT(*) FROM content_import_log WHERE status='ERROR'",2),('SELECT SUM(is_published) FROM unit',0)]:
+        for sql,expected in [('SELECT COUNT(*) FROM unit',1),('SELECT COUNT(*) FROM lesson',1),('SELECT COUNT(*) FROM activity',3),('SELECT COUNT(*) FROM question',4),('SELECT COUNT(*) FROM media_asset',1),("SELECT COUNT(*) FROM question q JOIN media_asset m ON JSON_UNQUOTE(JSON_EXTRACT(q.options_json,'$.media_id'))=CAST(m.media_id AS CHAR)",1),('SELECT COUNT(*) FROM answer_key',4),('SELECT COUNT(*) FROM vocabulary',1),('SELECT COUNT(*) FROM can_do_item',1),("SELECT COUNT(*) FROM content_import_log WHERE status='OK'",2),("SELECT COUNT(*) FROM content_import_log WHERE status='ERROR'",2),('SELECT SUM(is_published) FROM unit',0)]:
             cur.execute(sql);self.assertEqual(cur.fetchone()[0],expected)
         cur.close();conn.close()
 
