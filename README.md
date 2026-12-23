@@ -3,7 +3,7 @@ Nhóm 2 – Quản lý đồ án công nghệ thông tin.
 
 ## Môi trường phát triển chung (draft)
 
-Nhánh tích hợp dùng frontend của nhóm (`feature/R-frontend-setup` @ `7255def`) và backend đã kiểm thử (`fix/database-schema` @ `0587029`). Giữ nguyên source và tài nguyên demo của frontend; chỉ đổi kỹ thuật kết nối proxy và bỏ dependency workspace ngoài repo không được source import. Chưa có API tương thích đầy đủ với giao diện, chưa đưa dữ liệu SGK thật vào server.
+Nhánh tích hợp dùng frontend của nhóm (`feature/R-frontend-setup` @ `7255def`) và backend đã kiểm thử (`fix/database-schema` @ `0587029`). Giữ nguyên source và tài nguyên demo của frontend; chỉ đổi kỹ thuật kết nối proxy và bỏ dependency workspace ngoài repo không được source import. Giao diện chưa nối vào API của backend này, chưa đưa dữ liệu SGK thật vào server.
 
 ### Yêu cầu
 
@@ -83,8 +83,9 @@ Source được mount cho dev; khi thay package.json/lockfile hay Dockerfile c�
 ### Phạm vi và phần còn thiếu
 
 - Frontend là giao diện Figma đã có; demo UI sử dụng dữ liệu giả từ nguồn gốc.
-- Backend Express/MySQL hiện cung cấp health, tài khoản (đăng ký, đăng nhập, đăng xuất), Unit, Lesson và nội dung hoạt động; API còn lại theo [API Contract](docs/system-design/API_Contract.md). Schema 15 bảng/106 cột/19 FK đang review tại PR #6: https://github.com/10102005yentrang/Nhom2_QLDACNTT/pull/6.
+- Backend Express/MySQL đã có đủ 12 API Đợt 1 của [API Contract](docs/system-design/API_Contract.md): tài khoản, Unit, Lesson, hoạt động, làm bài tự chấm, mở khóa Unit và tiến độ. Các API Đợt 2 chưa có; câu `MULTI_CHOICE`, `MULTI_FIELD` chưa chấm được. Danh sách endpoint: [backend/README.md](backend/README.md).
+- Schema 15 bảng/106 cột/19 FK đang review tại PR #6: https://github.com/10102005yentrang/Nhom2_QLDACNTT/pull/6.
 - Data Dictionary v0.2 và ERD v0.5 ở `docs/system-design/` là bản đồng bộ với SQL từ PR #6, chờ thống nhất khi review.
 - Frontend cũ gọi API của app khác (login, state, submit, practice, exercise, role management). Các API đó **chưa chạy** trên backend này. Demo UI không chứng minh chức năng học tập thật đã hoàn thành.
-- Tiếp theo: chốt API contract theo scope học sinh, validate/import Unit 1 vào MySQL, tích hợp ảnh/audio Cloudinary, nối UI vào API và chống lộ đáp án.
+- Tiếp theo: PM và Frontend xác nhận mục 8 của API Contract, nối UI vào API, validate/import Unit 1 vào MySQL, tích hợp ảnh/audio Cloudinary, làm API Đợt 2.
 - Đây là môi trường phát triển, không phải production deployment.

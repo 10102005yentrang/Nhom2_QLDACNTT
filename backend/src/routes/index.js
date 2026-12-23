@@ -5,6 +5,7 @@ const attempts = require('./attempts');
 const auth = require('./auth');
 const health = require('./health');
 const lessons = require('./lessons');
+const progress = require('./progress');
 const units = require('./units');
 
 const router = express.Router();
@@ -15,5 +16,6 @@ router.use('/units', units);
 router.use('/lessons', lessons);
 router.use('/activities', activities);
 router.use('/attempts', attempts);
+router.use('/progress', progress);
 
 module.exports = router;

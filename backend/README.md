@@ -17,6 +17,7 @@ API trong container lắng nghe cổng 4000; host mặc định map 3000. MySQL 
 | POST /api/activities/:id/attempts | Mở lượt làm bài, hoặc trả lại lượt đang nháp |
 | PUT /api/attempts/:id/answers | Lưu nháp |
 | POST /api/attempts/:id/submit | Nộp và chấm |
+| GET /api/progress | Tiến độ chung và vị trí tiếp tục học |
 
 Trừ health, register, login và logout, mọi API đều cần đăng nhập.
 
@@ -30,4 +31,4 @@ Standalone ngoài Docker: cài dependencies bằng npm ci, copy backend/.env.exa
 
 Test: `docker compose exec backend npm test` (chạy các file `test/**/*.test.js`). Mỗi file test tự tạo rồi xóa một database `english6_test_*`; quyền tạo do `db/init/00_test_grants.sh` cấp, volume có từ trước phải chạy script này một lần, xem [README.md](../README.md).
 
-Chưa có API tiến độ chung (`GET /api/progress`), các API Đợt 2 và import SGK thực. Kiểu câu `MULTI_CHOICE`, `MULTI_FIELD` hiện ra được nhưng chưa nhận đáp án. Không coi chế độ demo frontend là backend đã triển khai.
+Đây là đủ 12 API Đợt 1 của contract. Chưa có: các API Đợt 2 (lịch sử làm bài, bài SELF/NONE, Now I can, tra từ, đổi mật khẩu) và import SGK thực. Câu `MULTI_CHOICE`, `MULTI_FIELD` hiện ra được nhưng chưa nhận đáp án và chưa chấm. Frontend chưa nối vào các API này. Không coi chế độ demo frontend là backend đã triển khai.
