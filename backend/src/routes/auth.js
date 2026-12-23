@@ -1,0 +1,34 @@
+// API tài khoản: đăng ký, đăng nhập, đăng xuất, học sinh đang đăng nhập.
+const express = require('express');
+const account = require('../services/account');
+const requireAuth = require('../middleware/require-auth');
+const { startSession, endSession } = require('../utils/session');
+
+const router = express.Router();
+
+// POST /api/auth/register: đăng ký xong là đăng nhập luôn
+router.post('/register', async (req, res) => {
+  const student = await account.register(req.body);
+  startSession(res, student.student_id);
+  res.status(201).json({ data: student });
+});
+
+// POST /api/auth/login
+router.post('/login', async (req, res) => {
+  const student = await account.login(req.body);
+  startSession(res, student.student_id);
+  res.json({ data: student });
+});
+
+// POST /api/auth/logout: chưa đăng nhập vẫn trả 204
+router.post('/logout', (req, res) => {
+  endSession(res);
+  res.status(204).end();
+});
+
+// GET /api/auth/me
+router.get('/me', requireAuth, (req, res) => {
+  res.json({ data: req.student });
+});
+
+module.exports = router;

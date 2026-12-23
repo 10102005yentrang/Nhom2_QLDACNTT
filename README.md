@@ -16,12 +16,28 @@ Trong Git Bash hoặc shell tương đương:
 
 ```bash
 cp .env.example .env
-# Mở .env và thay hai mật khẩu mẫu bằng mật khẩu local riêng; không commit .env.
+# Mở .env, thay hai mật khẩu mẫu bằng mật khẩu local riêng và thay SESSION_SECRET
+# bằng kết quả của lệnh: openssl rand -hex 32. Không commit .env.
 docker compose up -d --build --wait
 docker compose ps
 ```
 
 Không sao chép đè .env nếu đã có. Nếu môi trường cũ trên máy sử dụng database thật hoặc tên project Docker trùng, kiểm tra bằng docker compose ps, sao lưu DB và chọn project riêng (ví dụ `docker compose -p english6-team up -d --build --wait`; dùng cùng tham số -p cho các lệnh tiếp theo).
+
+### Đã có .env và database từ trước
+
+Docker Compose báo thiếu `SESSION_SECRET` (khóa ký cookie đăng nhập) nếu .env được tạo trước khi có biến này. Không cần xóa volume:
+
+```bash
+printf '\nSESSION_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env   # chỉ chạy một lần
+docker compose up -d --build --wait
+# Tạo database riêng cho test; volume mới thì tự có, chạy lại không sao.
+docker compose exec -T db bash /docker-entrypoint-initdb.d/00_test_database.sh
+```
+
+Trong Git Bash trên Windows, thêm `MSYS_NO_PATHCONV=1` trước lệnh cuối để đường dẫn trong container không bị đổi. Đổi `SESSION_SECRET` thì mọi người đang đăng nhập phải đăng nhập lại.
+
+### Địa chỉ
 
 | Thành phần | Địa chỉ mặc định |
 | --- | --- |
@@ -54,15 +70,18 @@ docker compose logs -f backend
 docker compose logs -f frontend
 docker compose exec frontend npm run build
 docker compose exec frontend npm test
+docker compose exec backend npm test
 docker compose down
 ```
+
+Test backend chạy trên database riêng `english6_test`, không đụng dữ liệu trong `english6`.
 
 Source được mount cho dev; khi thay package.json/lockfile hay Dockerfile cần build lại. Không commit node_modules, dist, .env, hoặc học liệu/đáp án thật nếu chưa có quyền sử dụng. `dataset/` hiện là học liệu nguồn, không được copy vào image hay public frontend.
 
 ### Phạm vi và phần còn thiếu
 
 - Frontend là giao diện Figma đã có; demo UI sử dụng dữ liệu giả từ nguồn gốc.
-- Backend Express/MySQL hiện cung cấp health, Unit và Lesson; schema 15 bảng/106 cột/19 FK đang review tại PR #6: https://github.com/10102005yentrang/Nhom2_QLDACNTT/pull/6.
+- Backend Express/MySQL hiện cung cấp health, tài khoản (đăng ký, đăng nhập, đăng xuất), Unit và Lesson; API còn lại theo [API Contract](docs/system-design/API_Contract.md). Schema 15 bảng/106 cột/19 FK đang review tại PR #6: https://github.com/10102005yentrang/Nhom2_QLDACNTT/pull/6.
 - Data Dictionary v0.2 và ERD v0.5 ở `docs/system-design/` là bản đồng bộ với SQL từ PR #6, chờ thống nhất khi review.
 - Frontend cũ gọi API của app khác (login, state, submit, practice, exercise, role management). Các API đó **chưa chạy** trên backend này. Demo UI không chứng minh chức năng học tập thật đã hoàn thành.
 - Tiếp theo: chốt API contract theo scope học sinh, validate/import Unit 1 vào MySQL, tích hợp ảnh/audio Cloudinary, nối UI vào API và chống lộ đáp án.

@@ -11,6 +11,7 @@ services:
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
     volumes:
       - mysql_data:/var/lib/mysql
+      - ./backend/db/init/00_test_database.sh:/docker-entrypoint-initdb.d/00_test_database.sh:ro
       - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./backend/db/seed_dev.sql:/docker-entrypoint-initdb.d/02_seed_dev.sql:ro
     healthcheck:
@@ -30,6 +31,7 @@ services:
       DB_USER: ${MYSQL_USER:?Set MYSQL_USER in .env}
       DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
       DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (see .env.example)}
       CORS_ORIGIN: "http://localhost:${FRONTEND_PORT:-5173},http://127.0.0.1:${FRONTEND_PORT:-5173}"
       TZ: UTC
     ports:
@@ -39,6 +41,8 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/src:/app/src:ro
+      - ./backend/test:/app/test:ro
+      - ./backend/db:/app/db:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 5s

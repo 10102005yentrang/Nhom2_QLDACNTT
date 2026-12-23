@@ -46,11 +46,21 @@ function readList(name, fallback) {
 const dbHost = readString('DB_HOST', '127.0.0.1');
 const isLoopbackHost = ['127.0.0.1', 'localhost', '::1'].includes(dbHost);
 
+const env = readString('NODE_ENV', 'development');
+
+// Khóa ký cookie phiên. Bắt buộc ở mọi môi trường: có giá trị mặc định trong code thì
+// ai đọc repo cũng tự ký được phiên của học sinh khác.
+const sessionSecret = readString('SESSION_SECRET');
+if (env === 'production' && (sessionSecret.length < 32 || sessionSecret.startsWith('replace_with_'))) {
+  throw new Error('SESSION_SECRET ở production phải là chuỗi ngẫu nhiên từ 32 ký tự, không dùng giá trị mẫu.');
+}
+
 const config = {
-  env: readString('NODE_ENV', 'development'),
+  env,
   port: readInt('PORT', 4000, { max: 65535 }),
   // Origin của frontend được gọi API trực tiếp (không qua proxy của Vite).
   corsOrigins: readList('CORS_ORIGIN', ['http://localhost:5173', 'http://127.0.0.1:5173']),
+  sessionSecret,
   db: {
     host: dbHost,
     port: readInt('DB_PORT', 3306, { max: 65535 }),
