@@ -60,4 +60,4 @@ function groupProgress(activities) {
   return { status, done_activities: done, total_activities: total, percent: percentOf(done, total) };
 }
 
-module.exports = { activityProgress, groupProgress };
+module.exports = { percentOf, activityProgress, groupProgress };

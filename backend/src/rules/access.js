@@ -37,4 +37,15 @@ function isReviewOpen(review, chain) {
   });
 }
 
-module.exports = { computeAccess };
+// Unit vừa chuyển từ LOCKED sang OPEN, hoặc null. Mở cùng lúc UNIT và REVIEW thì báo UNIT.
+// before, after: danh sách Unit có access, theo sort_order, trước và sau khi nộp bài.
+function findNewlyOpened(before, after) {
+  const wasLocked = new Set(
+    before.filter((unit) => unit.access === 'LOCKED').map((unit) => unit.unit_id),
+  );
+  const opened = after.filter((unit) => unit.access === 'OPEN' && wasLocked.has(unit.unit_id));
+  const next = opened.find((unit) => unit.unit_type === 'UNIT') ?? opened[0];
+  return next?.unit_id ?? null;
+}
+
+module.exports = { computeAccess, findNewlyOpened };

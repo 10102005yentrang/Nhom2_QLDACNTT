@@ -78,7 +78,7 @@ describe('mất kết nối MySQL', () => {
 });
 
 describe('production', () => {
-  useTestServer(); // dựng database english6_test cho tiến trình con dùng
+  useTestServer(); // dựng database test cho tiến trình con dùng
 
   it('cookie phiên có Secure, xóa cookie cũng đúng thuộc tính', () =>
     withServer({ NODE_ENV: 'production' }, async (server, state) => {

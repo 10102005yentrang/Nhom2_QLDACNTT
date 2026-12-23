@@ -5,15 +5,19 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
 
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = net.createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
+// Chọn cổng ngoài dải cổng tạm của hệ điều hành, để file test khác chạy song song
+// (mở cổng 0) không chiếm mất cổng trước khi tiến trình con kịp mở.
+async function freePort() {
+  for (let tries = 0; tries < 50; tries += 1) {
+    const port = 20000 + Math.floor(Math.random() * 10000);
+    const isFree = await new Promise((resolve) => {
+      const probe = net.createServer();
+      probe.once('error', () => resolve(false));
+      probe.listen(port, () => probe.close(() => resolve(true)));
     });
-  });
+    if (isFree) return port;
+  }
+  throw new Error('Không tìm được cổng trống để chạy tiến trình con.');
 }
 
 // overrides: giá trị undefined nghĩa là xóa hẳn biến.

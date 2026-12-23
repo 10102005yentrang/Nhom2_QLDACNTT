@@ -31,8 +31,8 @@ Docker Compose báo thiếu `SESSION_SECRET` (khóa ký cookie đăng nhập) n�
 ```bash
 printf '\nSESSION_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env   # chỉ chạy một lần
 docker compose up -d --build --wait
-# Tạo database riêng cho test; volume mới thì tự có, chạy lại không sao.
-docker compose exec -T db bash /docker-entrypoint-initdb.d/00_test_database.sh
+# Cho phép tạo database riêng cho test; volume mới thì tự có, chạy lại không sao.
+docker compose exec -T db bash /docker-entrypoint-initdb.d/00_test_grants.sh
 # Nạp hoạt động thử cho Unit 1 và Unit 2. Chỉ chạy một lần; chạy lại báo "Duplicate entry" và không ghi gì.
 docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot < /docker-entrypoint-initdb.d/03_seed_dev_activities.sql'
 ```
@@ -76,7 +76,7 @@ docker compose exec backend npm test
 docker compose down
 ```
 
-Test backend chạy trên database riêng `english6_test`, không đụng dữ liệu trong `english6`.
+Test backend tự tạo rồi xóa các database riêng `english6_test_*`, không đụng dữ liệu trong `english6`.
 
 Source được mount cho dev; khi thay package.json/lockfile hay Dockerfile cần build lại. Không commit node_modules, dist, .env, hoặc học liệu/đáp án thật nếu chưa có quyền sử dụng. `dataset/` hiện là học liệu nguồn, không được copy vào image hay public frontend.
 

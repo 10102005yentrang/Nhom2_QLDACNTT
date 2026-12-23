@@ -113,6 +113,20 @@ async function login(body) {
   return { student_id: row.student_id, username: row.username, full_name: row.full_name };
 }
 
+// Dùng chung cho mọi trường hợp cookie không còn ứng với một tài khoản.
+function unauthenticated() {
+  return new HttpError(401, 'UNAUTHENTICATED', 'Em cần đăng nhập để tiếp tục');
+}
+
+// Khóa dòng student đến hết transaction. Tài khoản bị xóa giữa chừng thì coi như hết phiên.
+async function lockStudent(db, studentId) {
+  const [rows] = await db.query(
+    'SELECT student_id FROM student WHERE student_id = ? FOR UPDATE',
+    [studentId],
+  );
+  if (rows.length === 0) throw unauthenticated();
+}
+
 async function findStudent(studentId) {
   const [rows] = await pool.query(
     'SELECT student_id, username, full_name FROM student WHERE student_id = ?',
@@ -121,4 +135,4 @@ async function findStudent(studentId) {
   return rows[0] ?? null;
 }
 
-module.exports = { register, login, findStudent };
+module.exports = { register, login, findStudent, lockStudent, unauthenticated };

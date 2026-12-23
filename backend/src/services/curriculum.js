@@ -89,6 +89,31 @@ function countedActivities(unit, lesson) {
   return unit.is_published ? lesson.activities.filter((item) => item.published) : [];
 }
 
+// Câu hỏi của một hoạt động, gồm cả options_json: phải lọc trước khi gửi cho học sinh.
+async function loadQuestions(db, activityId) {
+  const [rows] = await db.query(
+    `SELECT question_id, code, sort_order, prompt, options_json, points
+       FROM question
+      WHERE activity_id = ?
+      ORDER BY sort_order`,
+    [activityId],
+  );
+  return rows;
+}
+
+// Các câu đã trả lời của một lượt, { question_id, value }.
+async function loadAnswers(db, attemptId) {
+  const [rows] = await db.query(
+    `SELECT w.question_id, w.given_value AS value
+       FROM attempt_answer w
+       JOIN question q ON q.question_id = w.question_id
+      WHERE w.attempt_id = ? AND w.given_value IS NOT NULL
+      ORDER BY q.sort_order`,
+    [attemptId],
+  );
+  return rows;
+}
+
 function findUnit(units, unitId) {
   const unit = units.find((item) => item.unit_id === unitId);
   if (!unit) throw new HttpError(404, 'UNIT_NOT_FOUND', 'Không tìm thấy Unit này');
@@ -122,4 +147,6 @@ function assertUnitOpen(unit) {
   }
 }
 
-module.exports = { loadCurriculum, findUnit, findLesson, findActivity, assertUnitOpen };
+module.exports = {
+  loadCurriculum, loadQuestions, loadAnswers, findUnit, findLesson, findActivity, assertUnitOpen,
+};

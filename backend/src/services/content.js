@@ -2,7 +2,9 @@
 // Mọi hàm chỉ đọc. Dữ liệu trả về được chọn từng trường theo API_Contract.md mục 4.
 const { pool } = require('../config/db');
 const HttpError = require('../utils/http-error');
-const { loadCurriculum, findUnit, findLesson, findActivity, assertUnitOpen } = require('./curriculum');
+const {
+  loadCurriculum, loadQuestions, loadAnswers, findUnit, findLesson, findActivity, assertUnitOpen,
+} = require('./curriculum');
 const { readMediaRefs, toBlocks, toInput, questionMediaId } = require('../utils/activity-content');
 
 async function listUnits(studentId) {
@@ -44,13 +46,7 @@ async function getActivity(studentId, activityId) {
     [activityId],
   );
   if (!row) throw new HttpError(404, 'ACTIVITY_NOT_FOUND', 'Không tìm thấy hoạt động này');
-  const [questions] = await pool.query(
-    `SELECT question_id, code, sort_order, prompt, options_json, points
-       FROM question
-      WHERE activity_id = ?
-      ORDER BY sort_order`,
-    [activityId],
-  );
+  const questions = await loadQuestions(pool, activityId);
 
   const { mediaIds, audioId } = collectMedia(row, questions);
   const mediaById = await loadMedia(audioId === null ? mediaIds : [...mediaIds, audioId]);
@@ -111,15 +107,7 @@ async function loadMedia(ids) {
 
 async function loadDraft(attemptId) {
   if (attemptId === null) return null;
-  const [answers] = await pool.query(
-    `SELECT w.question_id, w.given_value AS value
-       FROM attempt_answer w
-       JOIN question q ON q.question_id = w.question_id
-      WHERE w.attempt_id = ? AND w.given_value IS NOT NULL
-      ORDER BY q.sort_order`,
-    [attemptId],
-  );
-  return { attempt_id: attemptId, answers };
+  return { attempt_id: attemptId, answers: await loadAnswers(pool, attemptId) };
 }
 
 function toLesson(lesson) {

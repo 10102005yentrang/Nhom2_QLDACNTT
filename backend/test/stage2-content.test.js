@@ -289,6 +289,46 @@ describe('audio và media (Q17)', () => {
     assert.equal(data.questions[0].media_id, image.media_id);
     assert.deepEqual(data.media, [mediaView(image)]);
   });
+
+  it('media chỉ nhắc ở câu hoặc khối, không khai báo trong media_refs, vẫn trả một lần (Q47)', async () => {
+    const s = await setup();
+    const [inQuestion, inBlock, inNested, everywhere] = [await t.make.media(), await t.make.media(), await t.make.media(), await t.make.media()];
+    const activity = await t.make.activity(s.lesson, {
+      content: {
+        media_refs: [everywhere.media_id],
+        blocks: [
+          { type: 'IMAGE', media_id: inBlock.media_id },
+          { type: 'GROUP', items: [{ type: 'IMAGE', media_id: inNested.media_id }] },
+          { type: 'IMAGE', media_id: everywhere.media_id },
+        ],
+      },
+      questions: [inQuestion, everywhere].map((image) => t.make.choiceQuestion('A', { options: { media_id: image.media_id } })),
+    });
+    const data = await open(s.client, activity);
+    // Quyết định không nói thứ tự, nên so theo media_id.
+    const byId = [...data.media].sort((x, y) => x.media_id - y.media_id);
+    assert.deepEqual(byId, [inQuestion, inBlock, inNested, everywhere].map(mediaView));
+    assert.deepEqual(data.questions.map((question) => question.media_id), [inQuestion.media_id, everywhere.media_id]);
+    assert.deepEqual(data.content.blocks, activity.content_json.blocks);
+  });
+
+  it('media nhắc ở câu hoặc khối nhưng bị ẩn trong media_refs thì không trả (Q17, Q40, Q47)', async () => {
+    const s = await setup();
+    const [inQuestion, inBlock] = [await t.make.media(), await t.make.media()];
+    const activity = await t.make.activity(s.lesson, {
+      content: {
+        media_refs: [inQuestion, inBlock].map(({ media_id }) => ({ media_id, role: 'ILLUSTRATION', required: true, visibility: 'AFTER_SUBMIT' })),
+        blocks: [{ type: 'IMAGE', caption: 'Hình', media_id: inBlock.media_id }],
+      },
+      questions: [t.make.choiceQuestion('A', { options: { media_id: inQuestion.media_id } })],
+    });
+    const res = await s.client.get(`/api/activities/${activity.activity_id}`);
+    const data = expectData(res);
+    assert.deepEqual(data.media, []);
+    assert.deepEqual(data.content.blocks, [{ type: 'IMAGE', caption: 'Hình' }]);
+    assert.equal(data.questions[0].media_id, null);
+    for (const { url } of [inQuestion, inBlock]) assert.ok(!res.text.includes(`"${url}"`), 'lộ URL của media bị ẩn');
+  });
 });
 
 describe('không lộ đáp án', () => {

@@ -1,6 +1,7 @@
 // Gom các router dưới tiền tố /api.
 const express = require('express');
 const activities = require('./activities');
+const attempts = require('./attempts');
 const auth = require('./auth');
 const health = require('./health');
 const lessons = require('./lessons');
@@ -13,5 +14,6 @@ router.use('/auth', auth);
 router.use('/units', units);
 router.use('/lessons', lessons);
 router.use('/activities', activities);
+router.use('/attempts', attempts);
 
 module.exports = router;

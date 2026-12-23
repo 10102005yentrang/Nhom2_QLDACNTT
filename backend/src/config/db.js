@@ -47,6 +47,29 @@ async function ping(timeoutMs = 3000) {
   await withTimeout(pool.query('SELECT 1'), timeoutMs);
 }
 
+// Chạy work(connection) trong một transaction: xong thì commit, ném lỗi thì rollback.
+// Trong work chỉ dùng connection được đưa vào: gọi pool sẽ nằm ngoài transaction, và khi
+// nhiều request cùng giữ connection mà chờ thêm connection nữa thì pool bị kẹt.
+async function withTransaction(work) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await work(connection);
+    await connection.commit();
+    connection.release();
+    return result;
+  } catch (err) {
+    try {
+      await connection.rollback();
+      connection.release();
+    } catch {
+      // Không chắc transaction đã đóng, nên bỏ hẳn kết nối thay vì trả lại pool.
+      connection.destroy();
+    }
+    throw err;
+  }
+}
+
 // Lỗi cho biết DB không dùng được (khác lỗi SQL của truy vấn).
 const UNAVAILABLE_CODES = new Set([
   'ECONNREFUSED',
@@ -67,4 +90,4 @@ function isUnavailableError(err) {
   return Boolean(err && UNAVAILABLE_CODES.has(err.code));
 }
 
-module.exports = { pool, ping, isUnavailableError };
+module.exports = { pool, ping, withTransaction, isUnavailableError };

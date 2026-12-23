@@ -1,4 +1,4 @@
-// Mở app thật trong tiến trình test, ở cổng ngẫu nhiên, trên database english6_test.
+// Mở app thật trong tiến trình test, ở cổng ngẫu nhiên, trên database riêng của file test.
 // Dùng ở đầu file test: const t = useTestServer();
 const { SESSION_SECRET } = require('./env'); // phải đứng trước mọi require vào src
 const { before, after } = require('node:test');
