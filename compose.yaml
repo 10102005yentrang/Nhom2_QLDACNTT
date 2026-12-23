@@ -14,6 +14,7 @@ services:
       - ./backend/db/init/00_test_database.sh:/docker-entrypoint-initdb.d/00_test_database.sh:ro
       - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./backend/db/seed_dev.sql:/docker-entrypoint-initdb.d/02_seed_dev.sql:ro
+      - ./backend/db/seed_dev_activities.sql:/docker-entrypoint-initdb.d/03_seed_dev_activities.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" -D english6 -Nse 'SELECT 1'"]
       interval: 5s

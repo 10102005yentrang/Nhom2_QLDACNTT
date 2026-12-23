@@ -322,6 +322,7 @@ describe('lỗi chung', () => {
 
   it('lỗi SQL trả 500 INTERNAL_ERROR, không lộ chi tiết', async () => {
     const client = await t.newStudent();
+    const logStart = t.logs.length;
     await t.db.query('RENAME TABLE student TO student_tam');
     try {
       for (const res of [
@@ -335,6 +336,10 @@ describe('lỗi chung', () => {
     } finally {
       await t.db.query('RENAME TABLE student_tam TO student');
     }
+    // DECISIONS Q33: log đủ để tìm lỗi nhưng không có câu SQL đã ghép tham số.
+    const logs = t.logs.slice(logStart).join('\n');
+    assert.match(logs, /ER_NO_SUCH_TABLE/, 'log phải có mã lỗi để tìm nguyên nhân');
+    assert.doesNotMatch(logs, /scrypt|INSERT INTO|SELECT |ten_nao_do|loi_500|LOGCHECK/);
   });
 
   it('GET /api/health vẫn gọi được khi chưa đăng nhập', async () => {

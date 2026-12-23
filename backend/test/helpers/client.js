@@ -1,5 +1,7 @@
 // Client HTTP nhỏ, mỗi đối tượng giữ cookie riêng như một trình duyệt.
 const COOKIE_NAME = 'e6_session';
+// Request treo (hết kết nối trong pool, khóa chéo) phải thành lỗi, không treo cả bộ test.
+const REQUEST_TIMEOUT_MS = 20_000;
 
 // Mọi response đi qua client đều được ghi lại để quét rò rỉ ở cuối file test.
 const journal = [];
@@ -40,7 +42,7 @@ class Client {
 
   // options.json: gửi JSON; options.raw: gửi nguyên văn (kèm options.type).
   async request(method, path, { json, raw, type = 'application/json', headers = {} } = {}) {
-    const init = { method, headers: { ...headers }, redirect: 'manual' };
+    const init = { method, headers: { ...headers }, redirect: 'manual', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) };
     if (json !== undefined) init.body = JSON.stringify(json);
     else if (raw !== undefined) init.body = raw;
     if (init.body !== undefined && type) init.headers['content-type'] = type;

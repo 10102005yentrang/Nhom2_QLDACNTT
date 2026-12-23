@@ -56,6 +56,9 @@ describe('đăng ký hợp lệ', () => {
     ['full_name 1 ký tự', { full_name: 'Ý' }],
     ['full_name 150 ký tự có dấu', { full_name: 'ế'.repeat(150) }],
     ['full_name 150 ký tự sau khi trim', { full_name: `  ${'a'.repeat(150)}  ` }],
+    ['full_name 150 emoji (đếm theo ký tự Unicode)', { full_name: '😀'.repeat(150) }],
+    ['full_name có emoji ghép bằng ký tự nối', { full_name: '👩\u200d🎓 An' }],
+    ['full_name có dấu nháy', { full_name: "An 'Bé' O\"Neil" }],
     ['password 6 ký tự', { password: '123456' }],
     ['password 128 ký tự', { password: 'x'.repeat(128) }],
     ['password toàn khoảng trắng', { password: '      ' }],
@@ -109,6 +112,16 @@ describe('đăng ký sai dữ liệu', () => {
     ['full_name rỗng', 'full_name', ''],
     ['full_name toàn khoảng trắng', 'full_name', '   '],
     ['full_name 151 ký tự', 'full_name', 'a'.repeat(151)],
+    ['full_name 151 emoji', 'full_name', '😀'.repeat(151)],
+    ['full_name có ký tự NUL', 'full_name', 'An\u0000Bình'],
+    ['full_name có xuống dòng giữa', 'full_name', 'An\nBình'],
+    ['full_name có tab giữa', 'full_name', 'An\tBình'],
+    ['full_name có ký tự điều khiển DEL', 'full_name', 'An\u007fBình'],
+    ['full_name có ký tự điều khiển C1', 'full_name', 'An\u0085Bình'],
+    ['full_name có surrogate đầu lẻ', 'full_name', 'An\ud83d'],
+    ['full_name có surrogate cuối lẻ', 'full_name', '\ude00An'],
+    ['full_name chỉ có khoảng trắng độ rộng 0', 'full_name', '\u200b'],
+    ['full_name chỉ gồm các ký tự vô hình', 'full_name', '\u200b \u200d\u2060\ufeff\u00ad'],
     ['password 5 ký tự', 'password', '12345'],
     ['password 129 ký tự', 'password', 'x'.repeat(129)],
     ['password rỗng', 'password', ''],
@@ -162,8 +175,8 @@ describe('body không đọc được', () => {
     }
   });
 
-  // Lỗi do client gửi, nên không được là 500 "Lỗi server" (contract, bảng mã lỗi).
-  it('charset không hỗ trợ hoặc nội dung nén hỏng trả lỗi 4xx', async () => {
+  // DECISIONS Q32.
+  it('charset không hỗ trợ hoặc nội dung nén hỏng trả INVALID_JSON', async () => {
     const raw = JSON.stringify(valid());
     for (const options of [
       { type: 'application/json; charset=latin1' },
@@ -171,8 +184,7 @@ describe('body không đọc được', () => {
       { headers: { 'content-encoding': 'gzip' } },
     ]) {
       const res = await t.client().request('POST', URL, { raw, ...options });
-      assert.ok(res.status >= 400 && res.status < 500, `${JSON.stringify(options)} -> ${res.status} ${res.text}`);
-      expectError(res, res.status, res.body.error.code);
+      expectError(res, 400, 'INVALID_JSON');
     }
   });
 

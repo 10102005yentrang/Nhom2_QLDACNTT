@@ -33,9 +33,11 @@ printf '\nSESSION_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env   # chỉ chạ
 docker compose up -d --build --wait
 # Tạo database riêng cho test; volume mới thì tự có, chạy lại không sao.
 docker compose exec -T db bash /docker-entrypoint-initdb.d/00_test_database.sh
+# Nạp hoạt động thử cho Unit 1 và Unit 2. Chỉ chạy một lần; chạy lại báo "Duplicate entry" và không ghi gì.
+docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot < /docker-entrypoint-initdb.d/03_seed_dev_activities.sql'
 ```
 
-Trong Git Bash trên Windows, thêm `MSYS_NO_PATHCONV=1` trước lệnh cuối để đường dẫn trong container không bị đổi. Đổi `SESSION_SECRET` thì mọi người đang đăng nhập phải đăng nhập lại.
+Trong Git Bash trên Windows, chạy `export MSYS_NO_PATHCONV=1` trước hai lệnh cuối để đường dẫn trong container không bị đổi. Đổi `SESSION_SECRET` thì mọi người đang đăng nhập phải đăng nhập lại.
 
 ### Địa chỉ
 
@@ -44,7 +46,7 @@ Trong Git Bash trên Windows, thêm `MSYS_NO_PATHCONV=1` trước lệnh cuối 
 | Frontend | http://localhost:5173 |
 | Backend | http://localhost:3000/api/health |
 | Proxy frontend → backend → DB | http://localhost:5173/api/health |
-| Unit demo | http://localhost:5173/api/units |
+| Unit demo (cần đăng nhập) | http://localhost:5173/api/units |
 | MySQL | Nội bộ Docker, db:3306; không mở port trên máy host |
 
 Thay BACKEND_PORT/FRONTEND_PORT trong .env nếu host đang dùng cổng đó. Trong container backend luôn là 4000, frontend 5173. MySQL lưu trong named volume; schema và seed demo tự chạy lần đầu khi volume trống. DB hiện có cần backup và migration đúng phiên bản; **không dùng down -v trên DB có dữ liệu**.
@@ -61,7 +63,7 @@ docker compose -p english6-team-test ps -a
 bash scripts/smoke-dev-seed.sh -p english6-team-test
 ```
 
-Nếu dùng project mặc định thì bỏ `-p english6-team-test` ở cả ba lệnh. Script smoke kiểm tra 3 container healthy, frontend HTML, health của backend/DB trực tiếp và qua proxy, 4 Unit/8 Lesson Unit 1 mẫu (chỉ dùng với DB khởi tạo từ seed_dev.sql; không áp dụng số lượng đó cho DB đã import học liệu thật). Script tự lấy port host từ Docker, không cần Node trên host và không in mật khẩu. Nếu frontend chưa healthy, xem `docker compose -p english6-team-test logs --tail=50 frontend`. Không reset database hoặc dừng môi trường khác để xử lý lỗi port.
+Nếu dùng project mặc định thì bỏ `-p english6-team-test` ở cả ba lệnh. Script smoke kiểm tra 3 container healthy, frontend HTML, health của backend/DB trực tiếp và qua proxy, 4 Unit/8 Lesson Unit 1 mẫu và việc phải đăng nhập mới xem được; script tự đăng ký một học sinh thử rồi xóa khi kết thúc (chỉ dùng với DB khởi tạo từ seed_dev.sql; không áp dụng số lượng đó cho DB đã import học liệu thật). Script tự lấy port host từ Docker, không cần Node trên host và không in mật khẩu. Nếu frontend chưa healthy, xem `docker compose -p english6-team-test logs --tail=50 frontend`. Không reset database hoặc dừng môi trường khác để xử lý lỗi port.
 
 ### Lệnh thường dùng
 
@@ -81,7 +83,7 @@ Source được mount cho dev; khi thay package.json/lockfile hay Dockerfile c�
 ### Phạm vi và phần còn thiếu
 
 - Frontend là giao diện Figma đã có; demo UI sử dụng dữ liệu giả từ nguồn gốc.
-- Backend Express/MySQL hiện cung cấp health, tài khoản (đăng ký, đăng nhập, đăng xuất), Unit và Lesson; API còn lại theo [API Contract](docs/system-design/API_Contract.md). Schema 15 bảng/106 cột/19 FK đang review tại PR #6: https://github.com/10102005yentrang/Nhom2_QLDACNTT/pull/6.
+- Backend Express/MySQL hiện cung cấp health, tài khoản (đăng ký, đăng nhập, đăng xuất), Unit, Lesson và nội dung hoạt động; API còn lại theo [API Contract](docs/system-design/API_Contract.md). Schema 15 bảng/106 cột/19 FK đang review tại PR #6: https://github.com/10102005yentrang/Nhom2_QLDACNTT/pull/6.
 - Data Dictionary v0.2 và ERD v0.5 ở `docs/system-design/` là bản đồng bộ với SQL từ PR #6, chờ thống nhất khi review.
 - Frontend cũ gọi API của app khác (login, state, submit, practice, exercise, role management). Các API đó **chưa chạy** trên backend này. Demo UI không chứng minh chức năng học tập thật đã hoàn thành.
 - Tiếp theo: chốt API contract theo scope học sinh, validate/import Unit 1 vào MySQL, tích hợp ảnh/audio Cloudinary, nối UI vào API và chống lộ đáp án.

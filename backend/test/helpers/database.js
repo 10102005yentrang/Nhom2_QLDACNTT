@@ -37,6 +37,8 @@ async function open() {
     allowPublicKeyRetrieval: db.allowPublicKeyRetrieval,
   });
   await assertTestDatabase();
+  // Transaction bị treo của app không được làm lệnh dọn chờ vô hạn.
+  await admin.query('SET SESSION lock_wait_timeout = 10, innodb_lock_wait_timeout = 10');
   // Hai lần chạy test cùng lúc sẽ xóa bảng của nhau, nên xếp hàng.
   const [[lock]] = await admin.query('SELECT GET_LOCK(?, 60) AS ok', [LOCK_NAME]);
   if (Number(lock.ok) !== 1) throw new Error('Có lần chạy test khác đang giữ database english6_test.');

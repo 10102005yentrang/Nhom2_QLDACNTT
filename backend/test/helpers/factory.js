@@ -212,6 +212,37 @@ function createFactory(db) {
     return created;
   }
 
+  // Ghi thẳng một lượt làm bài. answers: đáp án theo thứ tự câu; undefined/null là bỏ trống.
+  // Lượt đã nộp có dòng attempt_answer cho mọi câu (Q16); nháp chỉ có câu đã trả lời,
+  // riêng null tạo dòng given_value NULL (câu đã xóa trả lời).
+  async function attempt(student, target, { answers = [], submitted = false, score = null, submitted_at, started_at } = {}) {
+    const attemptId = await insert('attempt', {
+      student_id: student.student_id,
+      activity_id: target.activity_id,
+      status: submitted ? 'SUBMITTED' : 'DRAFT',
+      score,
+      started_at,
+      submitted_at: submitted ? submitted_at ?? new Date() : null,
+    });
+    for (const [index, item] of target.questions.entries()) {
+      const value = answers[index];
+      if (value === undefined && !submitted) continue;
+      await insert('attempt_answer', {
+        attempt_id: attemptId,
+        question_id: item.question_id,
+        given_value: value ?? null,
+        is_correct: submitted ? item.answers.some((key) => key.accepted_value === value) : null,
+      });
+    }
+    return attemptId;
+  }
+
+  // Hoàn thành một hoạt động theo đúng loại chấm. Điểm thấp vẫn là hoàn thành.
+  function finish(student, target, score = 0) {
+    if (target.grading_mode !== 'AUTO') return selfAssessment(student, target);
+    return attempt(student, target, { answers: target.questions.map(() => 'B'), submitted: true, score });
+  }
+
   // Dòng dữ liệu học sinh đặt thẳng vào DB (trạng thái Đợt 2 hoặc trạng thái khó tạo qua API).
   const selfAssessment = (student, target, overrides = {}) =>
     insert('self_assessment', {
@@ -225,6 +256,7 @@ function createFactory(db) {
   return {
     TRUE_FALSE, ABC, insert, unit, lesson, media, activity, question, choiceQuestion, trueFalseQuestion,
     textQuestion, multiChoiceQuestion, multiFieldQuestion, simpleUnit, program, selfAssessment,
+    attempt, finish,
   };
 }
 

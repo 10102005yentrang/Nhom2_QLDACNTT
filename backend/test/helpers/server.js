@@ -41,6 +41,8 @@ function useTestServer() {
 
   after(async () => {
     if (output) output.restore();
+    // Chỉ chạy khi có kết nối treo làm tiến trình không tự thoát được.
+    setTimeout(() => process.exit(1), 30_000).unref();
     if (server) {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
