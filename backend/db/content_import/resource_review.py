@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 import zipfile
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
@@ -14,6 +15,8 @@ VISIBILITIES = {'BEFORE_SUBMIT', 'AFTER_SUBMIT', 'AFTER_PREDICTION_SAVED'}
 PENDING = {'MISSING_FILE', 'REPLACEMENT_REQUIRED', 'PENDING_REVIEW'}
 REVIEW_VERSION = '1.0'
 HASH = re.compile(r'^[a-f0-9]{64}$')
+# Folder names that state the textbook volume: HK1/HK2 (semester = volume), Tập 1/Tap 2.
+VOLUME_FOLDER = re.compile(r'(?:hk|tập|tap)[ _.-]*0*([12])', re.I)
 
 
 def validate_links(content, resources, acts, questions, require):
@@ -129,16 +132,24 @@ def template(content):
         for m in content['resources']]}
 
 
+def folder_volume(member):
+    """Volume stated by the folders of an archive member; None when absent or contradictory."""
+    folders = PurePosixPath(unicodedata.normalize('NFC', member)).parts[:-1]
+    found = {int(m.group(1)) for m in map(VOLUME_FOLDER.fullmatch, folders) if m}
+    return found.pop() if len(found) == 1 else None
+
+
 def archive_inventory(path, content):
     """Read central directory only. A candidate name is not a matched/approved track."""
-    tracks = {m['media_code']: int(m['track_code'].split('TR')[1]) for m in content['resources'] if m['media_type'] == 'AUDIO'}
+    tracks = {m['media_code']: tuple(map(int, re.fullmatch(r'V([12])-TR([0-9]+)', m['track_code']).groups())) for m in content['resources'] if m['media_type'] == 'AUDIO'}
     with zipfile.ZipFile(path) as z:
         audio = [i for i in z.infolist() if not i.is_dir() and PurePosixPath(i.filename).suffix.lower() in {'.mp3','.wav','.m4a','.ogg','.flac','.aac'}]
         matches = []
-        for rid, n in tracks.items():
-            # Only explicit track token or numeric basename. Ambiguous matches remain pending.
+        for rid, (volume, n) in tracks.items():
+            # Only explicit track token or numeric basename. Skip files whose folder states the
+            # other volume; files without a stated volume stay listed for manual review.
             pattern = re.compile(r'(?:^|[^a-z0-9])(?:track|tr)[ _.-]*0*' + str(n) + r'(?!\d)', re.I)
-            candidates = [i.filename for i in audio if pattern.search(PurePosixPath(i.filename).stem) or re.fullmatch(r'0*'+str(n),PurePosixPath(i.filename).stem)]
+            candidates = [i.filename for i in audio if folder_volume(i.filename) in (None, volume) and (pattern.search(PurePosixPath(i.filename).stem) or re.fullmatch(r'0*'+str(n),PurePosixPath(i.filename).stem))]
             matches.append({'media_code':rid,'candidate_members':candidates,'status':'CANDIDATE_ONLY' if candidates else 'UNRESOLVED'})
         return {'audio_entries':len(audio), 'tracks':matches, 'note':'filename only; check volume, actual audio, transcript, rights and file hash separately'}
 
@@ -149,6 +160,7 @@ def main():
     parser.add_argument('content');parser.add_argument('server_only')
     parser.add_argument('--template',type=Path);parser.add_argument('--archive',type=Path)
     args=parser.parse_args()
+    if hasattr(sys.stdout,'reconfigure'): sys.stdout.reconfigure(encoding='utf-8')  # archive names may be Vietnamese
     try:
         c,p,_ = read_pair(args.content,args.server_only)
         compile_pair(c,p)
