@@ -79,6 +79,12 @@ const config = {
   },
 };
 
+// Hình và audio chưa duyệt, chỉ để xem thử (compose.trial.yaml). Database khác thì không phục vụ.
+config.trialMediaDir = readString('TRIAL_MEDIA_DIR', '');
+if (config.trialMediaDir && (config.db.name !== 'english6_trial' || env === 'production')) {
+  throw new Error('TRIAL_MEDIA_DIR chỉ dùng được với database english6_trial, không dùng ở production.');
+}
+
 config.isProduction = config.env === 'production';
 
 module.exports = config;

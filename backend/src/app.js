@@ -21,6 +21,9 @@ app.use(cors({ origin: config.corsOrigins }));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 
+if (config.trialMediaDir) {
+  app.use('/api/trial-media', express.static(config.trialMediaDir, { index: false, redirect: false }));
+}
 app.use('/api', routes);
 
 app.use(notFound);

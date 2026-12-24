@@ -1,7 +1,7 @@
 // Bài tự đánh giá SELF (API 15) và xác nhận đã học NONE (API 16), cùng lưu ở self_assessment.
 // Mỗi học sinh có một dòng cho mỗi hoạt động, chỉ giữ trạng thái hiện tại.
 const { pool } = require('../config/db');
-const { toChecklist, tickedIds, requiresText } = require('../utils/activity-content');
+const { toChecklist, toSamples, tickedIds, requiresText } = require('../utils/activity-content');
 const { splitWords, isBlank, countChars } = require('../utils/text');
 const { assertNoErrors } = require('../utils/validation');
 const { loadCurriculum } = require('./curriculum');
@@ -31,7 +31,7 @@ function saveSelfAssessment(studentId, activityId, body) {
     });
 
     const outcome = await recordOutcome(db, studentId, activityId, before);
-    return { ...toSelf(await loadRow(db, studentId, activityId), checklist), ...outcome };
+    return { ...toSelf(await loadRow(db, studentId, activityId), content), ...outcome };
   });
 }
 
@@ -50,7 +50,7 @@ function confirmStudied(studentId, activityId) {
 // self_assessment của API 8, hoặc null khi chưa làm.
 async function getSelfAssessment(studentId, activityId, contentJson) {
   const row = await loadRow(pool, studentId, activityId);
-  return row ? toSelf(row, toChecklist(contentJson.checklist)) : null;
+  return row ? toSelf(row, contentJson) : null;
 }
 
 // PUT gửi trạng thái đầy đủ, nên thiếu trường là lỗi: coi như trống thì sẽ xóa mất bài đã lưu.
@@ -75,16 +75,16 @@ function readBody(body, { checklist, needsText, wasConfirmed }) {
   return { text, ticked: tickedIds(checklist, ids), confirmed: confirmed || wasConfirmed };
 }
 
-// Bài mẫu và nhãn của checklist chỉ hiện sau khi xác nhận (SD-03). sample luôn null: bài mẫu
-// nằm ở file riêng của bộ nhập, chưa có trong database.
-function toSelf(row, checklist) {
+// Bài mẫu và nhãn của checklist chỉ hiện sau khi xác nhận (SD-03).
+function toSelf(row, contentJson) {
+  const checklist = toChecklist(contentJson.checklist);
   return {
     status: row.status,
     text_answer: row.text_answer,
     word_count: row.word_count ?? 0,
     checklist: tickedIds(checklist, row.checklist_json),
     confirmed: row.confirmed,
-    post_submit: row.confirmed ? { sample: null, checklist } : null,
+    post_submit: row.confirmed ? { sample: toSamples(contentJson), checklist } : null,
   };
 }
 

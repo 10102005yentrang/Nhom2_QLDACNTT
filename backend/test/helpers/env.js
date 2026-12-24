@@ -28,5 +28,7 @@ process.env.SESSION_SECRET = `test-${randomBytes(32).toString('hex')}`;
 // Container đặt TRUST_PROXY=1 (compose.yaml). Test gọi thẳng backend, không qua proxy; ca nào cần
 // giá trị khác thì tự chạy server riêng.
 process.env.TRUST_PROXY = '0';
+// Backend có thể đang chạy với database thử (compose.trial.yaml); test dùng database riêng.
+process.env.TRIAL_MEDIA_DIR = '';
 
 module.exports = { TEST_DB, assertTestDbName, SESSION_SECRET: process.env.SESSION_SECRET };

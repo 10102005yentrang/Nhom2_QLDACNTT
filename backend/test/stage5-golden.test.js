@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { useTestServer } = require('./helpers/server');
 const { expectData, expectError } = require('./helpers/expect');
 const { answersFor, saveRaw, open, complete, attemptState } = require('./helpers/flow');
+const { normalizeText } = require('../src/utils/text');
 const { vectors } = require('../db/content_import/golden_vectors.json');
 
 const t = useTestServer();
@@ -24,6 +25,8 @@ const fieldSpec = (fields, accepted) => ({
   options_json: { input: { type: 'MULTI_FIELD', fields: fields.map((id) => ({ id, label: id })) }, grading_codec: 'NORMALIZED_FIELDS' },
   answers: [accepted],
 });
+// Chuẩn hóa khác nhau nhưng bộ chấm cố ý bỏ qua (contract mục 7). Mọi cặp khác vẫn phải bị chấm sai.
+const FORGIVEN = ['curly apostrophe is not straight', 'trailing dot counts'];
 const valid = (items) => items.filter((item) => item.expected !== null);
 const rejected = (items) => items.filter((item) => item.expected === null);
 const wrongNames = (items, results, isCorrect) =>
@@ -41,7 +44,8 @@ describe('golden vector dùng chung với importer', () => {
     const items = vectors.text_not_equal;
     const s = await setup(items.map((item) => t.make.textQuestion(item.other)));
     const data = await complete(s.client, s.activity, items.map((item) => item.input));
-    assert.deepEqual(wrongNames(items, data.results, false), []);
+    assert.deepEqual(items.filter((item) => normalizeText(item.input) === normalizeText(item.other)), []);
+    assert.deepEqual(wrongNames(items, data.results, false), FORGIVEN);
   });
 
   it('MULTI_FIELD: từng ô chuẩn hóa như TEXT', async () => {
@@ -50,7 +54,7 @@ describe('golden vector dùng chung với importer', () => {
     const s = await setup([...same.map((item) => cell(item.expected)), ...other.map((item) => cell(item.other))].map((key) => fieldSpec(['F01'], key)));
     const data = await complete(s.client, s.activity, [...same, ...other].map((item) => ({ F01: item.input })));
     assert.deepEqual(wrongNames(same, data.results, true), []);
-    assert.deepEqual(wrongNames(other, data.results.slice(same.length), false), []);
+    assert.deepEqual(wrongNames(other, data.results.slice(same.length), false), FORGIVEN);
   });
 
   it('MULTI_FIELD: khớp chuỗi JSON mà Python lưu, kể cả thứ tự khóa và ký tự phải escape', async () => {

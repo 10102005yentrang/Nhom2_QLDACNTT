@@ -58,6 +58,15 @@ function toSelfItems(contentJson) {
     .map(({ code, prompt }) => ({ code, prompt }));
 }
 
+// Bài mẫu của bài SELF, [{ code, text }] với code là mã self_item; không có thì null.
+// Chỉ được gửi sau khi học sinh xác nhận đã làm.
+function toSamples(contentJson) {
+  const samples = asArray(contentJson.self_samples)
+    .filter((item) => typeof item?.item_code === 'string' && typeof item.text === 'string')
+    .map((item) => ({ code: item.item_code, text: item.text }));
+  return samples.length > 0 ? samples : null;
+}
+
 function requiresText(contentJson) {
   return contentJson.completion?.requires_text === true;
 }
@@ -116,5 +125,5 @@ function questionMediaId(optionsJson) {
 }
 
 module.exports = {
-  readMediaRefs, toBlocks, contextCodes, toSelfItems, requiresText, toChecklist, tickedIds, toInput, questionMediaId,
+  readMediaRefs, toBlocks, contextCodes, toSelfItems, toSamples, requiresText, toChecklist, tickedIds, toInput, questionMediaId,
 };

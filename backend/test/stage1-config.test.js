@@ -65,6 +65,31 @@ describe('SESSION_SECRET', () => {
   it('development: chạy được với khóa hợp lệ', () => starts({ NODE_ENV: 'development' }));
 });
 
+describe('TRIAL_MEDIA_DIR', () => {
+  const media = { TRIAL_MEDIA_DIR: __dirname };
+  const file = `/api/trial-media/${path.basename(__filename)}`;
+
+  it('chỉ chạy được với database thử, không chạy ở production', async () => {
+    for (const env of [{ DB_NAME: 'english6' }, { DB_NAME: 'english6_trial', NODE_ENV: 'production', SESSION_SECRET }]) {
+      await withServer({ ...NO_DB, ...media, ...env }, async (server, state) => {
+        assert.equal(state, 'exited', server.output);
+        assert.match(server.output, /TRIAL_MEDIA_DIR/);
+      });
+    }
+  });
+
+  it('có thì trả file trong thư mục, không ra ngoài thư mục; không có thì 404', async () => {
+    await withServer({ ...NO_DB, ...media, DB_NAME: 'english6_trial' }, async (server, state) => {
+      assert.equal(state, 'ready', server.output);
+      assert.equal((await fetch(server.baseUrl + file)).status, 200);
+      for (const bad of ['/api/trial-media/', '/api/trial-media/khong-co.png', '/api/trial-media/..%2f..%2fpackage.json']) {
+        assert.ok([400, 403, 404].includes((await fetch(server.baseUrl + bad)).status), bad);
+      }
+    });
+    await withServer(NO_DB, async (server) => assert.equal((await fetch(server.baseUrl + file)).status, 404));
+  });
+});
+
 describe('mất kết nối MySQL', () => {
   it('trả 503 DB_UNAVAILABLE, đăng xuất vẫn được', () =>
     withServer(NO_DB, async (server, state) => {

@@ -1,24 +1,50 @@
 // Công thức điểm và so khớp đáp án (BR-03; contract mục 7). PM chưa duyệt TBD-02:
 // đổi công thức thì chỉ sửa file này.
 // So sánh trong JavaScript, không dùng phép so sánh của MySQL vì nó bỏ qua dấu.
-const { normalizeText, canonicalFields } = require('../utils/text');
+const { normalizeText } = require('../utils/text');
 
 // given: chuỗi đã lưu trong given_value, hoặc null. codec: options_json.grading_codec, có thể
 // không có (contract v0.1). keys: mọi answer_key của câu, { accepted_value, match_rule }.
-// Khớp trọn một đáp án là đúng, không có điểm từng phần.
+// Khớp trọn một đáp án là đúng, không có điểm từng phần. Câu gõ chữ bỏ qua lỗi gõ nhỏ, xem sameText.
 function isCorrect(given, keys, codec) {
   if (given === null) return false;
   if (codec === 'NORMALIZED_FIELDS') {
     // given_value giữ nguyên chữ học sinh gõ, đáp án thì đã chuẩn hóa sẵn.
-    const value = canonicalFields(JSON.parse(given));
-    return keys.some((key) => value === key.accepted_value);
+    const fields = JSON.parse(given);
+    return keys.some((key) => sameFields(fields, JSON.parse(key.accepted_value)));
   }
   // UNORDERED_ID_SET: given_value đã là JSON chuẩn nên so như EXACT.
   return keys.some((key) => (
     key.match_rule === 'NORMALIZED'
-      ? normalizeText(given) === normalizeText(key.accepted_value)
+      ? sameText(given, key.accepted_value)
       : given === key.accepted_value
   ));
+}
+
+const LEADING_ARTICLE = /^(?:an?|the) (?=.)/;
+
+// Bỏ qua chữ hoa, khoảng trắng thừa, nháy cong, gạch nối, dấu câu ở cuối và mạo từ gõ thừa ở đầu.
+// Sai chính tả, thiếu 's hay thiếu mạo từ mà đáp án có thì vẫn là sai.
+function sameText(given, accepted) {
+  const answer = tidy(given);
+  const key = tidy(accepted);
+  if (normalizeText(given) === normalizeText(accepted)) return true;
+  if (key === '') return false; // đáp án chỉ gồm dấu câu: phải khớp đúng dấu
+  return answer === key || (!LEADING_ARTICLE.test(key) && answer.replace(LEADING_ARTICLE, '') === key);
+}
+
+function tidy(text) {
+  return normalizeText(text)
+    .replace(/[\u2018\u2019\u02bc\u2032]/g, "'")
+    .replace(/(?<=\p{L})[-\u2010\u2011](?=\p{L})/gu, ' ')
+    .replace(/ (?='s(?: |[.,;:!?\u2026]|$))/g, '')
+    .replace(/[ .,;:!?\u2026]+$/, '');
+}
+
+function sameFields(given, accepted) {
+  const ids = Object.keys(accepted);
+  return Object.keys(given).length === ids.length
+    && ids.every((id) => Object.hasOwn(given, id) && sameText(given[id], accepted[id]));
 }
 
 // Điểm = 100 × tổng points câu đúng / tổng points mọi câu, làm tròn 2 chữ số.

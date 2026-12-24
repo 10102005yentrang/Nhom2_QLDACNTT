@@ -316,7 +316,7 @@ Body giống API 10 và không bắt buộc. Nên gửi toàn bộ câu trả l�
 
 - **Nộp lại cùng `attempt_id`** (do mạng lỗi hoặc bấm hai lần) trả lại đúng kết quả cũ với `200`, bỏ qua body, không chấm lại. `unlocked_unit_id` khi đó là `null`.
 - **Còn câu trống:** frontend cảnh báo trước khi gọi. Server vẫn nhận, câu trống tính 0 điểm và hoạt động chưa `DONE`.
-- `correct_value` là đáp án chính (`is_primary`). Đáp án dạng chữ là bản đã chuẩn hóa thành chữ thường, vì học liệu không lưu chữ hoa gốc. Giao diện nên ghi chú máy chấm không phân biệt chữ hoa, chữ thường.
+- `correct_value` là đáp án chính (`is_primary`). Đáp án dạng chữ giữ chữ hoa của nguồn (ví dụ `Sydney`) để hiện cho học sinh. Giao diện nên ghi chú máy chấm không phân biệt chữ hoa, chữ thường.
 - `unlocked_unit_id` là Unit vừa được mở nhờ lần nộp này.
 
 ## 6. Tiến độ, lịch sử và phần Đợt 2
@@ -379,7 +379,7 @@ Dùng cho hoạt động `SELF`. Gửi trạng thái đầy đủ hiện tại:
     "status": "DRAFT", "text_answer": "My school day starts early.", "word_count": 5,
     "checklist": ["C01"], "confirmed": true,
     "post_submit": {
-      "sample": null,
+      "sample": [{ "code": "U01-SKILLS2-A05-S01", "text": "My school day starts at 7 a.m." }],
       "checklist": [{ "id": "C01", "label": "Em đã viết đủ câu" }, { "id": "C02", "label": "Em đã đọc lại bài" }]
     },
     "activity": { "status": "IN_PROGRESS", "percent": 50, "latest_score": null, "best_score": null },
@@ -397,7 +397,7 @@ Dùng cho hoạt động `SELF`. Gửi trạng thái đầy đủ hiện tại:
 - Hoạt động có `requires_text` mà bài viết trống: không xác nhận được, và đã xác nhận rồi thì không xóa trống bài được (`400`, lỗi ở `text_answer`).
 - Mã trong checklist lấy từ `post_submit`, nên học sinh xác nhận trước rồi mới đánh dấu, mỗi lần đổi gửi lại API này.
 - Đã `DONE` thì giữ `DONE` và 100%, kể cả khi bỏ bớt mục hay sửa bài.
-- `sample` hiện luôn là `null`: bài mẫu chưa có trong database.
+- `sample` là bài mẫu theo từng `self_items` (`code` là mã mục), hoặc `null` khi bài chưa có mẫu. Bài mẫu nằm ở `content_json.self_samples`, do bộ nhập ghi từ file riêng. API 8 không trả khóa này trong `content`; học sinh chỉ thấy sau khi xác nhận.
 - Hoạt động không phải `SELF` trả `409 WRONG_GRADING_MODE`.
 
 ### POST /api/activities/:id/confirm (Đợt 2)
@@ -436,6 +436,7 @@ Tham số `unit_id` hoặc `q`, cần ít nhất một. Trả mảng `{ "vocab_i
 - `EXACT`: so khớp chính xác. `NORMALIZED`: đưa về Unicode NFC, bỏ khoảng trắng hai đầu, gộp khoảng trắng liền nhau, đổi thành chữ thường rồi so. So sánh trong JavaScript, không dùng phép so sánh của MySQL vì nó bỏ qua dấu.
 - `MULTI_CHOICE`: đúng khi chọn đúng và đủ, không xét thứ tự. `MULTI_FIELD`: đúng khi mọi ô đều đúng sau khi chuẩn hóa như `NORMALIZED`. Không có điểm từng phần.
 - Chuẩn hóa ở server phải trùng với bộ nhập học liệu (`backend/db/content_import`); hai bên dùng chung các ca kiểm tra trong `golden_vectors.json`.
+- Câu gõ chữ (`NORMALIZED` và từng ô của `MULTI_FIELD`) bỏ qua thêm lỗi gõ nhỏ: nháy cong, gạch nối giữa hai chữ cái gõ thành khoảng trắng, khoảng trắng trước `'s`, dấu câu ở cuối, và `a`/`an`/`the` gõ thừa ở đầu khi đáp án không có mạo từ. Sai chính tả, thiếu `'s`, hoặc thiếu mạo từ mà đáp án có thì vẫn sai.
 - Đúng khi khớp một trong các `answer_key` của câu. Lưu `given_value` như học sinh nhập, chỉ chuẩn hóa lúc so.
 
 ### Tiến độ (BR-04, BR-05, BR-06)

@@ -32,11 +32,4 @@ function canonicalIds(ids) {
   return JSON.stringify([...ids].sort(byCodePoint));
 }
 
-// Ghép chuỗi thay vì JSON.stringify(object): object luôn đưa khóa dạng số ("2", "10") lên đầu.
-function canonicalFields(fields) {
-  const pairs = Object.keys(fields).sort(byCodePoint)
-    .map((key) => `${JSON.stringify(key)}:${JSON.stringify(normalizeText(fields[key]))}`);
-  return `{${pairs.join(',')}}`;
-}
-
-module.exports = { splitWords, normalizeText, isBlank, countChars, canonicalIds, canonicalFields };
+module.exports = { splitWords, normalizeText, isBlank, countChars, canonicalIds };
