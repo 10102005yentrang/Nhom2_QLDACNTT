@@ -35,9 +35,12 @@ async function listLessons(studentId, unitId) {
 async function getLesson(studentId, lessonId) {
   const { unit, lesson } = findLesson(await loadCurriculum(pool, studentId), lessonId);
   assertUnitOpen(unit);
+  const published = lesson.activities.filter((item) => item.published);
   return {
     ...toLesson(lesson),
-    activities: lesson.activities.filter((item) => item.published).map(toActivity),
+    // Chỉ số đếm, để học sinh biết bài còn thiếu; không trả mã hay nội dung.
+    unavailable_activity_count: lesson.activities.length - published.length,
+    activities: published.map(toActivity),
   };
 }
 

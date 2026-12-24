@@ -75,6 +75,7 @@ describe('dạng dữ liệu (so đúng tập khóa và kiểu)', () => {
       lesson_id: s.lesson.lesson_id, unit_id: s.unit.unit_id, code: s.lesson.code, lesson_type: 'GS',
       title: s.lesson.title, page_from: null, page_to: null, sort_order: s.lesson.sort_order,
       progress: { ...EMPTY_PROGRESS, total_activities: 2 },
+      unavailable_activity_count: 1,
       activities: [
         { activity_id: first.activity_id, code: 'A-AUTO', sort_order: 10, skill: 'READING', grading_mode: 'AUTO', activity_type: 'MCQ', instruction: 'Chọn đáp án', required: true, ...state },
         { activity_id: middle.activity_id, code: 'A-SELF', sort_order: 20, skill: 'WRITING', grading_mode: 'SELF', activity_type: 'FREE_TEXT', instruction: 'Viết đoạn văn', required: true, ...state },

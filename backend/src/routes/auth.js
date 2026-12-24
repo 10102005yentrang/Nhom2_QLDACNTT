@@ -2,7 +2,7 @@
 const express = require('express');
 const account = require('../services/account');
 const requireAuth = require('../middleware/require-auth');
-const { startSession, endSession } = require('../utils/session');
+const { startSession, endSession, readSession } = require('../utils/session');
 
 const router = express.Router();
 
@@ -20,14 +20,16 @@ router.post('/login', async (req, res) => {
   res.json({ data: student });
 });
 
-// POST /api/auth/logout: chưa đăng nhập vẫn trả 204
+// POST /api/auth/logout: chưa đăng nhập vẫn trả 204. Tab của em A không được đăng xuất em B.
 router.post('/logout', (req, res) => {
+  const studentId = readSession(req);
+  if (studentId !== null) requireAuth.assertSameStudent(req, studentId);
   endSession(res);
   res.status(204).end();
 });
 
 // GET /api/auth/me
-router.get('/me', requireAuth, (req, res) => {
+router.get('/me', requireAuth.requireSession, (req, res) => {
   res.json({ data: req.student });
 });
 

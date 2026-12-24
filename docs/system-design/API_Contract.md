@@ -25,6 +25,7 @@ Nguồn: SRS (FR-01 đến FR-11, BR-01 đến BR-07, NFR-02), SystemDiagrams SD
 - ID là số nguyên dương. Thời gian là chuỗi ISO 8601, giờ UTC. Điểm và phần trăm là số, không phải chuỗi (`mysql2` trả DECIMAL thành chuỗi, backend phải đổi).
 - Trừ `health`, `register`, `login` và `logout`, mọi API đều cần đăng nhập; thiếu hoặc hết phiên trả `401 UNAUTHENTICATED`.
 - Server lấy `student_id` từ phiên, không nhận từ request. Truy cập lượt làm của người khác trả `404`, giống như không tồn tại.
+- Mọi API cần đăng nhập nhận header tùy chọn `X-Student-Id`: học sinh mà trang đang hiện. Khác học sinh của phiên, kể cả khi sai dạng, thì trả `409 ACCOUNT_CHANGED`, không đọc và không ghi gì. Không có header thì bỏ qua bước này. Hết phiên vẫn trả `401`. Xem "Đổi tài khoản ở tab khác" ở mục 7.
 
 ### Phiên đăng nhập
 
@@ -103,11 +104,11 @@ Phần này thay cho đề xuất ở điểm 5 của mục 8.
 
 ### POST /api/auth/logout
 
-`204`, xóa cookie. Gọi khi chưa đăng nhập vẫn trả `204`.
+`204`, xóa cookie. Gọi khi chưa đăng nhập vẫn trả `204`. Có `X-Student-Id` khác học sinh của phiên thì trả `409 ACCOUNT_CHANGED` và giữ nguyên phiên.
 
 ### GET /api/auth/me
 
-`200` trả cùng dạng với đăng ký. Frontend gọi khi mở trang để biết còn phiên hay không.
+`200` trả cùng dạng với đăng ký. Frontend gọi khi mở trang để biết còn phiên hay không, và gọi lại để biết ai đang đăng nhập. API này bỏ qua `X-Student-Id`.
 
 ### PUT /api/auth/password (Đợt 2)
 
@@ -170,6 +171,7 @@ Trả các trường của Lesson như trên và thêm `activities`, chưa có c
     "lesson_id": 1, "unit_id": 1, "code": "U01-GS", "lesson_type": "GS",
     "title": "[THỬ] Getting Started", "page_from": null, "page_to": null, "sort_order": 1,
     "progress": { "status": "IN_PROGRESS", "done_activities": 0, "total_activities": 2, "percent": 0 },
+    "unavailable_activity_count": 1,
     "activities": [
       {
         "activity_id": 101, "code": "U01-GS-A02", "sort_order": 2,
@@ -183,7 +185,7 @@ Trả các trường của Lesson như trên và thêm `activities`, chưa có c
 }
 ```
 
-`status` của hoạt động là `NOT_STARTED`, `IN_PROGRESS` hoặc `DONE`. Hoạt động chưa xuất bản (`content_json.published` khác `true`) không xuất hiện.
+`status` của hoạt động là `NOT_STARTED`, `IN_PROGRESS` hoặc `DONE`. Hoạt động chưa xuất bản (`content_json.published` khác `true`) không xuất hiện; `unavailable_activity_count` chỉ cho biết có bao nhiêu hoạt động như vậy trong Lesson.
 
 ### GET /api/activities/:id
 
@@ -444,6 +446,16 @@ Tham số `unit_id` hoặc `q`, cần ít nhất một. Trả mảng `{ "vocab_i
 - Lesson, Unit và chương trình tính theo số hoạt động bắt buộc đã xuất bản và `DONE`, không lấy trung bình điểm. Không có hoạt động bắt buộc nào thì không bao giờ `DONE`.
 - Đã `DONE` thì giữ `DONE` khi làm lại.
 
+### Đổi tài khoản ở tab khác
+
+Các tab của một trình duyệt dùng chung cookie phiên. Em A đang mở bài ở một tab, tab khác đăng xuất rồi đăng nhập em B, thì request của tab cũ sẽ chạy bằng phiên của B.
+
+- Frontend gửi `X-Student-Id` ở mọi request của tài khoản thật. Phần lưu nháp giữ mã của học sinh đã mở bài đó, không lấy theo tài khoản đang hiện.
+- Server so header ngay sau khi đọc phiên, trước khi kiểm tra tham số và trước khi đọc hay ghi dữ liệu. Header chỉ để so, không cấp quyền gì.
+- Gặp `ACCOUNT_CHANGED`, frontend bỏ màn hình của em cũ, gọi `GET /api/auth/me`, chuyển sang tài khoản đang đăng nhập và báo cho học sinh. Nháp chưa lưu của em cũ bị bỏ, không gửi nữa.
+- Nếu `GET /api/auth/me` trả `401` (em mới cũng đã đăng xuất), frontend về trang đăng nhập. Nháp của em cũ còn giữ trong tab, chỉ được gửi với `X-Student-Id` của em cũ và chỉ lưu được khi chính em đó đăng nhập lại.
+- Frontend cũng gọi `GET /api/auth/me` khi tab hiện lại hoặc cửa sổ nhận tiêu điểm.
+
 ### Ghi dữ liệu
 
 - Chấm điểm, chốt lượt và cập nhật `lesson_progress` nằm trong cùng một transaction, khóa dòng `attempt` trước khi chấm.
@@ -468,6 +480,7 @@ Tham số `unit_id` hoặc `q`, cần ít nhất một. Trả mảng `{ "vocab_i
 | 404 | `NOT_FOUND` | Không có đường dẫn này |
 | 409 | `USERNAME_TAKEN` | Tên đăng nhập đã có |
 | 409 | `ATTEMPT_SUBMITTED` | Lưu nháp vào lượt đã nộp |
+| 409 | `ACCOUNT_CHANGED` | `X-Student-Id` khác học sinh của phiên |
 | 409 | `WRONG_GRADING_MODE` | Gọi API không đúng loại hoạt động |
 | 413 | `PAYLOAD_TOO_LARGE` | Body quá 100 KB |
 | 429 | `TOO_MANY_ATTEMPTS` | Nhập sai mật khẩu quá nhiều lần, có header `Retry-After` |
