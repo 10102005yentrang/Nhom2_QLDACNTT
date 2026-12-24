@@ -83,6 +83,10 @@ if [ "$(exists)" = 0 ]; then
   scalar "INSERT INTO english6_trial.content_import_log (file_name, checksum, status) SELECT 'trial-database-marker', $marker, 'OK'"
   run_file backend/db/seed_dev.sql
   run_file backend/db/seed_dev_activities.sql
+  # Login cookies carry only the student id. New ids start at the current time, so a cookie from
+  # a database that was deleted never matches a new account: its owner has to sign in again.
+  scalar "SET @sql = CONCAT('ALTER TABLE english6_trial.student AUTO_INCREMENT = ', UNIX_TIMESTAMP());
+    PREPARE statement FROM @sql; EXECUTE statement"
   # The sample Unit 2 uses the same codes as the real one. The database is new, so no student data.
   root_sql <<'SQL'
 USE english6_trial;

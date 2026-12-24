@@ -32,7 +32,7 @@ docker compose -f compose.yaml -f compose.trial.yaml up -d --wait   # backend us
 docker compose up -d --wait                                         # back to english6
 ```
 
-Add Compose options such as `-p my-project` after the two files, and use the same options in the other commands. The script creates the database from `schema.sql`, loads the self-written `[THỬ]` Unit 1 and the "coming soon" Unit 3 from the dev seeds, imports the pair, then publishes it. Running it again with the same pair changes nothing. If the pair changed, run it with `--reset` as the first argument: this deletes `english6_trial` with all its trial accounts. The database `english6` is never changed.
+Add Compose options such as `-p my-project` after the two files, and use the same options in the other commands. The script creates the database from `schema.sql`, loads the self-written `[THỬ]` Unit 1 and the "coming soon" Unit 3 from the dev seeds, imports the pair, then publishes it. Running it again with the same pair changes nothing. If the pair changed, run it with `--reset` as the first argument: this deletes `english6_trial` with all its trial accounts, and browsers that were signed in have to register again: student ids of the new database start at the creation time, so an old login cookie never opens a new account. The database `english6` is never changed.
 
 `trial_import.py CONTENT SERVER_ONLY` alone is an offline dry-run that lists the activities that would be held. `--apply-trial` imports, `--publish-trial` publishes. Both refuse to run unless all of these hold, checked in this order:
 
