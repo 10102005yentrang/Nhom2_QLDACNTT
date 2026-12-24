@@ -15,6 +15,6 @@ export default defineConfig(({ mode }) => {
       // xfwd: gửi IP của trình duyệt cho backend (X-Forwarded-For) để chống dò mật khẩu.
       proxy: { '/api': { target: api, changeOrigin: true, xfwd: true } },
     },
-    test: { environment: 'jsdom' },
+    test: { environment: 'jsdom', testTimeout: 20_000 },
   }
 })

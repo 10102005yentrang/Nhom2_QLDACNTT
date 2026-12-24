@@ -1,0 +1,119 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, Check, ClipboardList, Send } from 'lucide-react'
+import { Alert, Button, ProgressBar } from '../components'
+import { api } from '../api'
+import { useDemoSession } from '../session'
+import { findDraft, holdDraft } from './draft-registry'
+import { SaveStatus } from './save-status'
+import { createSelfDraft } from './self-draft'
+import { useStore } from './store'
+
+const TEXT_LIMIT = 5000
+const countWords = text => text.split(/\s+/).filter(Boolean).length
+
+const wording = {
+  FREE_TEXT: { label: 'Bài viết của em', placeholder: 'Viết bằng tiếng Anh…', submit: 'Nộp bài viết' },
+  PROJECT: { label: 'Ghi chú dự án (không bắt buộc)', placeholder: 'Ghi lại ý tưởng, việc đã làm…', submit: 'Em đã làm' },
+  other: { label: 'Ghi chú của em (không bắt buộc)', placeholder: 'Ghi lại từ hoặc câu em muốn nhớ…', submit: 'Em đã làm' },
+}
+
+// Bài nói, viết, dự án: làm và lưu nháp, xác nhận, rồi tự đánh dấu các mục đã làm.
+export function SelfActivity({ activity, onOutcome, nextLink }) {
+  const { session } = useDemoSession()
+  const [draft] = useState(() => findDraft(session.id, activity.activity_id) ?? createSelfDraft(activity))
+  const { text, checklist, saved } = useStore(draft.store)
+  const [confirming, setConfirming] = useState(false)
+  const [failure, setFailure] = useState('')
+  const [focusChecklist, setFocusChecklist] = useState(false)
+  const editor = useRef(null)
+  const { self_items: items, requires_text: requiresText } = activity.content
+  const words = wording[activity.activity_type] ?? (requiresText ? wording.FREE_TEXT : wording.other)
+  const confirmed = saved?.confirmed ?? false
+  const editorId = `bai-viet-${activity.activity_id}`
+
+  useEffect(() => holdDraft(session.id, activity.activity_id, draft), [session.id, activity.activity_id, draft])
+  // Không gỡ khi rời bài: lần lưu cuối còn cập nhật danh sách hoạt động bên cạnh.
+  useEffect(() => draft.setSavedHandler(onOutcome), [draft, onOutcome])
+
+  async function confirm() {
+    if (requiresText && !text.trim()) {
+      setFailure('Em cần viết bài trước khi nộp.')
+      editor.current?.focus()
+      return
+    }
+    setConfirming(true)
+    setFailure('')
+    try {
+      await draft.confirm()
+      setFocusChecklist(true)
+    } catch (error) {
+      setFailure(error.fields.text_answer ?? error.message)
+    }
+    setConfirming(false)
+  }
+
+  return <div className="live-self">
+    {items.length > 0 && <section aria-label="Việc cần làm">
+      <h3>Em hãy làm</h3>
+      <ol className="live-self-items" lang="en">{items.map(item => <li key={item.code}>{item.prompt}</li>)}</ol>
+      {requiresText && items.length > 1 && <p className="exercise-hint">Viết câu trả lời lần lượt cho từng mục vào ô bên dưới.</p>}
+    </section>}
+    {!requiresText && !confirmed && <p className="exercise-hint">Em làm bài này ngoài trang web. Trang không ghi âm và không cần gửi hình. Làm xong thì bấm “{words.submit}”.</p>}
+    <div className="practice-editor">
+      <label htmlFor={editorId}>{requiresText ? wording.FREE_TEXT.label : words.label}</label>
+      <textarea id={editorId} ref={editor} value={text} rows={requiresText ? 8 : 4} maxLength={TEXT_LIMIT} lang="en" spellCheck={false}
+        placeholder={words.placeholder} readOnly={confirming} aria-invalid={failure && !text.trim() ? true : undefined}
+        onChange={event => { draft.write(event.target.value); setFailure('') }} />
+      <div className="live-editor-meta"><span>{countWords(text)} từ{text.length > TEXT_LIMIT - 500 && ` · còn ${TEXT_LIMIT - text.length} ký tự`}</span>
+        <SaveStatus saver={draft.saver} idleText={saved ? 'Bài đã lưu' : 'Bài sẽ tự lưu khi em viết'} /></div>
+    </div>
+    {failure && <Alert type="error">{failure}</Alert>}
+    {confirmed
+      ? <SelfChecklist items={saved.post_submit?.checklist ?? []} ticked={checklist} done={saved.status === 'DONE'} written={requiresText}
+        focus={focusChecklist} onToggle={draft.toggle} nextLink={nextLink} />
+      : <div className="live-actions"><Button disabled={confirming} onClick={confirm}>
+        {requiresText ? <Send size={16} aria-hidden="true" /> : <Check size={17} aria-hidden="true" />}
+        {confirming ? 'Đang lưu…' : requiresText ? wording.FREE_TEXT.submit : words.submit}</Button></div>}
+  </div>
+}
+
+function SelfChecklist({ items, ticked, done, written, focus, onToggle, nextLink }) {
+  const heading = useRef(null)
+  const missing = items.length - ticked.length
+  useEffect(() => { if (focus) heading.current?.focus() }, [focus])
+  return <section className="live-checklist" aria-labelledby="checklist-title">
+    <h3 id="checklist-title" ref={heading} tabIndex={-1}><ClipboardList size={20} aria-hidden="true" /> {items.length ? 'Đánh dấu việc em đã làm' : 'Em đã xác nhận bài này'}</h3>
+    {items.length > 0 && <>
+      <p className="exercise-hint">{written ? 'Đọc lại bài của em. ' : ''}Mục nào đã làm thì đánh dấu. Đây là em tự nhận xét, không tính điểm.</p>
+      <div className="project-checklist">{items.map(item => <label key={item.id}>
+        <input type="checkbox" checked={ticked.includes(item.id)} onChange={() => onToggle(item.id)} /> {item.label}</label>)}</div>
+      <ProgressBar value={Math.round(ticked.length / items.length * 100)} label="Số mục đã đánh dấu" color={done ? 'green' : 'blue'} />
+    </>}
+    {done ? <Alert>Em đã hoàn thành bài này.{missing > 0 && ' Bỏ đánh dấu không làm mất kết quả.'}</Alert>
+      : <p className="live-missing" role="status">{missing > 0 ? `Còn ${missing} mục chưa đánh dấu. Đánh dấu đủ thì bài mới hoàn thành.` : 'Đang lưu…'}</p>}
+    {done && <div className="live-actions"><Button to={nextLink.to}>{nextLink.label} <ArrowRight size={17} aria-hidden="true" /></Button></div>}
+  </section>
+}
+
+// Bài chỉ đọc hoặc nghe: xác nhận là xong.
+export function ReadActivity({ activity, onOutcome, nextLink }) {
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  const done = activity.status === 'DONE'
+  async function confirm() {
+    setBusy(true)
+    setFailure('')
+    try {
+      onOutcome(await api.post(`/api/activities/${activity.activity_id}/confirm`))
+    } catch (error) { setFailure(error.message) }
+    setBusy(false)
+  }
+  return <>
+    {failure && <Alert type="error">Chưa lưu được. {failure}</Alert>}
+    <div className="activity-confirm">
+      <span role="status">{done ? 'Em đã học xong bài này.' : 'Đọc hoặc nghe xong thì bấm “Em đã học xong” để lưu tiến độ.'}</span>
+      {done ? <Button to={nextLink.to}>{nextLink.label} <ArrowRight size={17} aria-hidden="true" /></Button>
+        : <Button disabled={busy} onClick={confirm}><Check size={17} aria-hidden="true" /> {busy ? 'Đang lưu…' : 'Em đã học xong'}</Button>}
+    </div>
+  </>
+}

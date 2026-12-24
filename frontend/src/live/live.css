@@ -1,0 +1,124 @@
+/* Trang của tài khoản thật. Dùng lại class của bản mẫu (index.css); ở đây chỉ có phần bản mẫu không có. */
+.live-page { min-width: 0; overflow-wrap: anywhere; }
+.live-page h1:focus, .live-page h2:focus, .live-page h3:focus, .live-session:focus { outline: none; }
+.live-section { margin-top: 24px; }
+.live-unit-grid { margin-top: 13px; }
+.live-page > .unit-milestone, .unit-detail.live-page > .activity-card { margin-top: 12px; }
+.live-volume-title { margin-top: 18px; color: var(--text); font-size: 20px; font-weight: 800; }
+.catalog-unit-card .catalog-card-actions { justify-content: flex-end; }
+.live-page .button { min-height: 44px; }
+
+/* Nội dung bài */
+.live-page .activity-content { margin-bottom: 14px; }
+.live-block { display: grid; gap: 7px; min-width: 0; }
+.live-block h3, .live-stack h3, .live-self h3 { color: var(--text); font-size: 16px; font-weight: 800; }
+.live-text { white-space: pre-line; }
+.learning-prompt.live-stack { display: grid; }
+.live-stack > strong { display: flex; align-items: center; gap: 6px; }
+.dialogue-lines.live-dialogue li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.live-speaker { color: var(--primary-dark); font-size: 14px; font-weight: 800; }
+.live-list { display: grid; gap: 5px; padding-left: 20px; list-style: disc; }
+.live-word-bank { padding: 10px 12px; border: 1px dashed #a9c4ee; border-radius: 10px; }
+.live-word-bank ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.live-word-bank li { padding: 4px 10px; border-radius: 7px; background: var(--soft-blue); color: #294872; font-weight: 700; }
+.live-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.live-table table { width: 100%; border-collapse: collapse; }
+.live-table th, .live-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.live-table th { background: var(--soft-blue); }
+.live-table tr:last-child td { border-bottom: 0; }
+.live-context { min-width: 0; padding: 0 12px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.live-context:not([open]) { padding-bottom: 0; }
+.live-context summary { display: flex; align-items: center; gap: 7px; min-height: 44px; color: var(--primary-dark); font-weight: 700; cursor: pointer; }
+.live-context-title { margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+.live-context .activity-content { margin-bottom: 0; }
+.live-study-note { border: 1px solid #cfe0fb; }
+.live-study-note svg { flex: none; }
+.live-audio audio { width: 100%; max-width: 480px; height: 48px; }
+.live-image img { max-width: 100%; max-height: 360px; border-radius: 10px; }
+.live-image figcaption { margin-top: 5px; color: var(--muted); font-size: 14px; }
+.live-image-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); }
+.live-optional { color: var(--muted); font-size: 14px; }
+.live-kind { margin-top: 4px; color: var(--muted); font-size: 14px; }
+.live-outline-text { display: grid; min-width: 0; }
+.live-outline-text > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.live-outline-text small { color: var(--muted); font-size: 14px; font-weight: 500; }
+
+/* Câu hỏi */
+.live-session, .live-questions, .live-self { display: grid; gap: 12px; min-width: 0; }
+.live-questions > li, .live-board li { min-width: 0; scroll-margin-top: 90px; }
+.live-question { min-width: 0; margin: 0; }
+.live-question .question-prompt { margin-top: 4px; font-size: 16px; }
+.live-choices--compact { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.live-blank-line { line-height: 2.9; }
+.live-blank-line input, .live-fields input { min-width: 0; width: min(100%, 9em); padding: 6px 9px; border: 1px solid #9db8e2; border-radius: 8px; background: var(--background); color: var(--text); font-size: 16px; font-weight: 600; }
+.live-blank-line input { margin-inline: 5px; vertical-align: middle; line-height: 1.4; }
+.live-fields { display: grid; gap: 8px; margin-top: 8px; }
+.live-fields > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.live-fields > div > input:only-child { grid-column: 1 / -1; }
+.live-fields input { width: min(100%, 400px); }
+.live-scores { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: #566b87; font-size: 14px; }
+.live-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.live-board ol { display: grid; gap: 8px; margin-top: 8px; }
+.live-board-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 9px; width: 100%; min-height: 48px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); text-align: left; }
+.live-board-item:hover:not(:disabled), .live-board-item[aria-expanded='true'] { border-color: #8bb5ff; background: #f3f8ff; }
+.live-board-item > svg { color: var(--primary-dark); }
+.live-board-item[aria-expanded='true'] > svg { rotate: 180deg; }
+.live-board-answer { padding: 3px 9px; border-radius: 7px; background: #dfeaff; color: #1d4ed8; font-weight: 700; }
+.live-board-empty { color: var(--muted); font-size: 14px; }
+.live-board-choices { display: flex; flex-wrap: wrap; gap: 7px; padding: 9px 10px 4px; }
+.live-board-choices button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 7px 13px; border: 1px solid #b7cbea; border-radius: 9px; background: var(--surface); text-align: left; font-weight: 700; }
+.live-board-choices button:hover, .live-board-choices button[aria-pressed='true'] { border-color: var(--primary); background: var(--soft-blue); }
+.live-board-choices small { flex: none; white-space: nowrap; color: var(--muted); font-size: 14px; font-weight: 500; }
+
+/* Lưu, nộp, kết quả */
+.live-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; font-size: 14px; }
+.live-save--busy { background: var(--soft-blue); color: #294872; }
+.exercise-result-summary.live-summary { padding: 0; }
+.live-summary { scroll-margin-top: 84px; }
+.live-summary .alert { margin-block: 8px; }
+.live-summary h3 { font-size: 20px; font-weight: 800; }
+.lesson-activity .exercise-result-actions { padding: 0; }
+.lesson-activity .result-answer-review h2 { font-size: 18px; }
+.live-page .result-answer-review .review-list { margin-top: 8px; }
+.live-pages { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+
+/* Bài tự đánh giá */
+.live-self-items { display: grid; gap: 6px; margin-top: 6px; padding-left: 22px; list-style: decimal; white-space: pre-line; }
+.live-self .practice-editor label { font-size: 16px; }
+.live-self .practice-editor textarea { font-size: 16px; font-weight: 500; line-height: 1.6; }
+.live-editor-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 14px; font-weight: 500; }
+.live-checklist { display: grid; gap: 9px; padding: 13px; border: 1px solid #cce8d8; border-radius: 11px; background: #f7fcf9; }
+.live-checklist h3 { display: flex; align-items: center; gap: 7px; }
+.live-missing { color: #7a4707; font-weight: 700; }
+.live-page .project-checklist { margin-block: 8px; }
+.live-page .project-checklist label { min-height: 44px; background: var(--surface); }
+.live-page .project-checklist input { width: 20px; height: 20px; }
+.live-review-hint { font-size: 14px; }
+.live-review-hint ul { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.live-review-hint .text-arrow { white-space: normal; }
+
+/* Tiến độ */
+.live-progress-unit { overflow: hidden; }
+.live-progress-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 13px; }
+.live-progress-row > .activity-step-meter, .live-progress-row > p { grid-column: 1 / -1; }
+.live-progress-row > p { color: var(--muted); font-size: 14px; }
+.live-progress-row > .button { grid-column: 1 / -1; justify-self: start; }
+.live-progress-unit h3 { font-weight: 800; }
+.live-page .progress-lesson-detail > summary { min-height: 44px; }
+
+.auth-hint { margin-top: -8px; color: var(--muted); font-size: 14px; }
+
+/* Màn hình một cột: bài đang làm đứng trước danh sách hoạt động. */
+@media (max-width: 1010px) {
+  .live-page .lesson-detail-side { grid-row: 2; }
+}
+
+@media (max-width: 480px) {
+  .live-board-item { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .live-board-item > .live-board-answer, .live-board-item > .live-board-empty { grid-area: 2 / 2; justify-self: start; }
+  .live-board-item > svg { grid-area: 1 / 3 / span 2; }
+  .live-page .progress-lesson-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .live-page .progress-lesson-row > .activity-step-meter { grid-area: 2 / 1 / auto / -1; }
+  .live-actions .button { flex: 1 1 auto; }
+}

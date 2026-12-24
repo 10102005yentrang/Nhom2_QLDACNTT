@@ -3,7 +3,7 @@ Nhóm 2 – Quản lý đồ án công nghệ thông tin.
 
 ## Môi trường phát triển chung (draft)
 
-Nhánh tích hợp dùng frontend của nhóm (`feature/R-frontend-setup` @ `7255def`) và backend đã kiểm thử (`fix/database-schema` @ `0587029`). Giữ nguyên source và tài nguyên demo của frontend; chỉ đổi kỹ thuật kết nối proxy và bỏ dependency workspace ngoài repo không được source import. Giao diện chưa nối vào API của backend này, chưa đưa dữ liệu SGK thật vào server.
+Nhánh tích hợp dùng frontend của nhóm (`feature/R-frontend-setup` @ `7255def`) và backend đã kiểm thử (`fix/database-schema` @ `0587029`). Giữ nguyên source và tài nguyên demo của frontend; chỉ đổi kỹ thuật kết nối proxy và bỏ dependency workspace ngoài repo không được source import. Giao diện đã nối vào API của backend này; chưa đưa dữ liệu SGK thật vào server.
 
 ### Yêu cầu
 
@@ -95,10 +95,10 @@ Dùng project riêng thì thêm `-p ten-project` vào cuối lệnh đầu và v
 
 ### Phạm vi và phần còn thiếu
 
-- Frontend là giao diện Figma đã có; demo UI sử dụng dữ liệu giả từ nguồn gốc.
+- Frontend: tài khoản đăng ký thật dùng API của backend này. "Dùng tài khoản mẫu" vẫn chạy bằng dữ liệu giả trong trình duyệt, không chứng minh chức năng học tập thật. Chi tiết: [frontend/README.md](frontend/README.md).
 - Backend Express/MySQL đã có đủ 20 API của [API Contract](docs/system-design/API_Contract.md): tài khoản, Unit, Lesson, hoạt động, làm bài tự chấm, bài tự đánh giá, lịch sử, mở khóa Unit, tiến độ, "Now I can" và tra từ. Danh sách endpoint và cấu hình proxy khi deploy: [backend/README.md](backend/README.md).
 - Schema 15 bảng/106 cột/19 FK đang review tại PR #6: https://github.com/10102005yentrang/Nhom2_QLDACNTT/pull/6.
 - Data Dictionary v0.2 và ERD v0.5 ở `docs/system-design/` là bản đồng bộ với SQL từ PR #6, chờ thống nhất khi review.
-- Frontend cũ gọi API của app khác (login, state, submit, practice, exercise, role management). Các API đó **chưa chạy** trên backend này. Demo UI không chứng minh chức năng học tập thật đã hoàn thành.
-- Tiếp theo: PM và Frontend xác nhận mục 8 của API Contract, nối UI vào API, validate/import Unit 1 vào MySQL, tích hợp ảnh/audio Cloudinary.
+- Trang giáo viên, phụ huynh, quản trị đã gỡ khỏi giao diện vì SRS ghi ngoài phạm vi; mã nguồn cũ còn giữ để tham khảo.
+- Tiếp theo: PM và Frontend xác nhận mục 8 của API Contract, validate/import Unit 1 vào MySQL, tích hợp ảnh/audio Cloudinary.
 - Đây là môi trường phát triển, không phải production deployment.

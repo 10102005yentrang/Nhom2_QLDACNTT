@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { BookOpen, ChartNoAxesColumnIncreasing, Link2, LogOut, ShieldCheck, Users } from 'lucide-react'
 import { Navigate, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router'
 import { Alert, Brand, Button, LoadingState, PageIntro, ProgressBar } from './components'
-import { api, rolePaths } from './api'
+import { api, rolePaths } from './legacy-api'
 import { loginPath } from './demo-auth'
 
 // Teacher, parent and admin homes in the Figma style, fed by GET /api/state of the app server.

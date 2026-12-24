@@ -1,57 +1,101 @@
-import { createContext, useContext, useRef, useState } from 'react'
-import { api } from './api'
-import { demoAccount, demoPassword, readDemoProfile, validatePasswordChange } from './demo-auth'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { api, setExpiredHandler } from './api'
+import { demoAccount, demoPassword, validatePasswordChange } from './demo-auth'
+import { flushDrafts, forgetDrafts } from './live/draft-registry'
 
-// Who is in the student workspace: the offline sample account, or a student signed in on the
-// app server (`server: true`; the real session is the HttpOnly cookie, this is only for display).
+// Ai đang học: tài khoản mẫu (dữ liệu chỉ ở trình duyệt), hoặc học sinh đã đăng nhập
+// (`server: true`). Phiên thật là cookie HttpOnly, nên khi tải lại trang phải hỏi GET /api/auth/me;
+// không ghi gì về học sinh thật vào localStorage.
 const sessionKey = 'english6-demo-session-v1'
 const SessionContext = createContext(null)
 
-function readSession() {
-  let value = null
-  try { value = JSON.parse(localStorage.getItem(sessionKey)) } catch { /* storage unavailable */ }
-  if (value?.id === demoAccount.id) return demoAccount
-  const profile = readDemoProfile(value)
-  return profile && value.server === true ? { ...profile, server: true } : profile
+function isSampleOpen() {
+  try { return JSON.parse(localStorage.getItem(sessionKey))?.id === demoAccount.id } catch { return false }
 }
 
-export function DemoSessionProvider({ children }) {
-  const [session, setSession] = useState(readSession)
-  const samplePassword = useRef(demoPassword)
+function rememberSample(open) {
+  try {
+    if (open) localStorage.setItem(sessionKey, JSON.stringify(demoAccount))
+    else localStorage.removeItem(sessionKey)
+  } catch { /* trình duyệt chặn lưu trữ: chỉ mất việc nhớ tài khoản mẫu */ }
+}
 
-  function changeSession(account) {
-    setSession(account)
-    try {
-      if (account) localStorage.setItem(sessionKey, JSON.stringify(account))
-      else localStorage.removeItem(sessionKey)
-    } catch { /* storage unavailable */ }
+const toSession = student => ({ id: student.student_id, username: student.username, name: student.full_name, server: true })
+
+export function DemoSessionProvider({ children }) {
+  // status: checking (đang hỏi máy chủ) | offline (chưa hỏi được) | ready.
+  // reason, khi chưa có phiên: expired (hết phiên) | signedOut (tự đăng xuất).
+  const [state, setState] = useState(() => isSampleOpen()
+    ? { status: 'ready', session: demoAccount } : { status: 'checking', session: null })
+  const samplePassword = useRef(demoPassword)
+  const { session, status } = state
+
+  useEffect(() => {
+    setExpiredHandler(() => setState(current => current.session?.server
+      ? { status: 'ready', session: null, reason: 'expired' } : current))
+    return () => setExpiredHandler(() => {})
+  }, [])
+
+  useEffect(() => {
+    if (status !== 'checking') return
+    // Học sinh có thể đã bấm dùng tài khoản mẫu trong lúc chờ: khi đó bỏ qua câu trả lời.
+    const settle = next => setState(current => current.status === 'checking' ? next : current)
+    api.get('/api/auth/me').then(
+      student => settle({ status: 'ready', session: toSession(student) }),
+      error => settle({ status: error.status === 401 ? 'ready' : 'offline', session: null }),
+    )
+  }, [status])
+
+  const startServerSession = useCallback(student => {
+    forgetDrafts(student.student_id)
+    setState({ status: 'ready', session: toSession(student) })
+  }, [])
+
+  // Quay lại tab, hoặc bấm Back về trang trình duyệt còn giữ: phiên có thể đã hết, hoặc máy dùng
+  // chung đã đăng nhập tài khoản khác ở tab khác. Nghe ngay khi trang hiện để không lỡ lần quay lại nào.
+  useLayoutEffect(() => {
+    if (!session?.server) return
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      api.get('/api/auth/me').then(student => { if (student.student_id !== session.id) startServerSession(student) }, () => { /* 401 đã có setExpiredHandler; lỗi mạng thì giữ nguyên */ })
+    }
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('pageshow', check)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('pageshow', check)
+    }
+  }, [session, startServerSession])
+
+  const recheck = useCallback(() => setState({ status: 'checking', session: null }), [])
+
+  function openSampleAccount() {
+    samplePassword.current = demoPassword
+    rememberSample(true)
+    setState({ status: 'ready', session: demoAccount })
   }
 
-  async function changePassword(values) {
-    if (!session) return { current: 'Em cần đăng nhập để đổi mật khẩu.' }
-    if (!session.server) {
-      const errors = validatePasswordChange(values, samplePassword.current)
-      if (!Object.keys(errors).length) samplePassword.current = values.password
-      return errors
-    }
-    if (values.password !== values.confirmation) return { confirmation: 'Mật khẩu xác nhận không khớp.' }
-    try {
-      await api('/api/account', { name: session.name, currentPassword: values.current, newPassword: values.password })
-      return {}
-    } catch (error) {
-      return { [error.message.startsWith('Mật khẩu mới') ? 'password' : 'current']: error.message }
-    }
+  // Trả false khi còn bài chưa lưu được, trừ khi `force`. Ném lỗi khi chưa đăng xuất được:
+  // cookie còn đó, không được báo là đã đăng xuất.
+  async function logout({ force = false } = {}) {
+    if (session?.server) {
+      if (!await flushDrafts() && !force) return false
+      await api.post('/api/auth/logout')
+      forgetDrafts()
+    } else rememberSample(false)
+    setState({ status: 'ready', session: null, reason: 'signedOut' })
+    return true
+  }
+
+  // Tài khoản mẫu: mật khẩu chỉ đổi trong tab này.
+  function changeSamplePassword(values) {
+    const errors = validatePasswordChange(values, samplePassword.current)
+    if (!Object.keys(errors).length) samplePassword.current = values.password
+    return errors
   }
 
   return <SessionContext.Provider value={{
-    session,
-    changePassword,
-    startServerSession: user => changeSession({ id: user.id, username: user.id, name: user.name, server: true }),
-    openSampleAccount: () => { samplePassword.current = demoPassword; changeSession(demoAccount) },
-    logout: () => {
-      if (session?.server) api('/api/logout', {}).catch(() => { /* already signed out on the server */ })
-      changeSession(null)
-    },
+    ...state, startServerSession, openSampleAccount, logout, recheck, changeSamplePassword,
   }}>{children}</SessionContext.Provider>
 }
 

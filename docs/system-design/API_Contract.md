@@ -490,18 +490,23 @@ Backend đã đồng ý cột "Đề xuất" ngày 23/12/2026 và sẽ làm theo
 | 8 | Now I can lưu có/không hay mức 1–3 (DD-02)? | Có/không, vì bảng `student_can_do` chỉ lưu được vậy | Muốn mức 1–3 phải thêm cột |
 | 9 | Khi deploy, giao diện và API có chung tên miền không? | Có, để cookie hoạt động | Khác tên miền thì phải đổi cách đặt cookie |
 
-## 9. Frontend cần đổi gì
+## 9. Frontend dùng API thế nào
 
-| Đang gọi | Đổi thành |
+Tài khoản thật đã gọi các API ở mục 2 (mã nguồn: `frontend/src/live/`). "Dùng tài khoản mẫu" vẫn chạy bằng dữ liệu trong trình duyệt, không gọi API.
+
+| API cũ của bản mẫu | Đã thay bằng |
 |---|---|
 | `POST /api/login` | `POST /api/auth/login`, trả luôn thông tin học sinh |
 | `POST /api/logout` | `POST /api/auth/logout` |
 | `GET /api/state` | `GET /api/auth/me`, `GET /api/units`, `GET /api/progress` |
-| `POST /api/submit` (`unitId`, `answers`) | API 9, 10, 11 theo từng hoạt động |
-| `POST /api/practice`, `POST /api/exercise` | API 9, 10, 11 |
+| `POST /api/submit`, `POST /api/practice`, `POST /api/exercise` | API 9, 10, 11 theo từng hoạt động |
 | `POST /api/account` | `PUT /api/auth/password` |
-| `/api/user`, `/api/assign`, `/api/link` và các trang giáo viên, phụ huynh, quản trị | Không có, SRS ghi ngoài phạm vi |
+| `/api/user`, `/api/assign`, `/api/link` và các trang giáo viên, phụ huynh, quản trị | Bỏ khỏi giao diện, SRS ghi ngoài phạm vi |
 
-- Hàm `api()` trong `frontend/src/api.js` hiện chỉ gửi GET và POST, cần thêm PUT. Dữ liệu nằm trong `data`. Nên giữ thêm `error.code` và `error.fields`.
-- Bản mẫu gửi vị trí lựa chọn (`0`, `1`) và `true`/`false`; API dùng mã lựa chọn (`"A"`, `"TRUE"`).
-- Nối và phân loại: bản mẫu gộp nhiều mục vào một câu, API tách mỗi mục thành một câu.
+- Nháp: frontend gom khoảng một giây rồi gửi API 10, chỉ gồm các câu vừa đổi. Khi nộp, API 11 nhận kèm những câu chưa kịp lưu.
+- Nháp chỉ được tạo (API 9) khi học sinh trả lời câu đầu tiên. Mở bài để xem thì không tạo lượt làm.
+- API 10 báo `ATTEMPT_SUBMITTED` thì frontend hiện nút "Xem kết quả đã nộp", nút này gọi lại API 11.
+- Nối và phân loại: mỗi mục là một câu `SINGLE_CHOICE` chung bộ `choices`. Frontend gộp thành một bảng khi `activity_type` là `MATCHING` hoặc `CLASSIFICATION` và các câu có `choices` giống hệt nhau.
+- Chỗ trống trong `prompt` viết bằng từ ba dấu `_` liền nhau. Số chỗ trống bằng số ô thì ô nhập nằm ngay trong câu; không bằng thì ô nằm dưới câu.
+- Frontend chưa biết giới hạn độ dài từng ô vì API 8 không trả `max_length`. Nhập quá dài thì API báo `INVALID_ANSWER`.
+- API chưa có chỗ lưu từ yêu thích, mục tiêu học và lời nhắc, nên tài khoản thật không có các mục này.

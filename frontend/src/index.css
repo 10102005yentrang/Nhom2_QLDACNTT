@@ -3156,3 +3156,10 @@ input:not([type='checkbox'], [type='radio'], [type='range']),
 .school-options { margin: 6px 0; padding-left: 26px; list-style: decimal; }
 .school-options li { display: list-item; }
 .school-answer { flex: 1 1 200px; }
+
+/* Điện thoại 360 px: đầu trang công khai và nhãn trên ảnh bìa không được tràn ngang. */
+@media (max-width: 400px) {
+  .public-header-row { gap: 4px; }
+  .public-header .brand-copy small { display: none; }
+  .hero-label { padding-inline: 9px; letter-spacing: .02em; }
+}

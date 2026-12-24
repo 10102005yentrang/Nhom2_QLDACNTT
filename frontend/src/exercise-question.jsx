@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Check, Minus, X } from 'lucide-react'
 import { Alert, AudioPlayer } from './components'
 import { assignTarget, isAnswered, isAssociation, isCorrect, questionLabels, questionOutcome, questionType } from './exercise-engine'
 
-function AnswerOption({ letter, text, lang, selected, result, onClick }) {
+export function AnswerOption({ letter, text, lang, selected, result, onClick }) {
   const className = `answer-option${selected ? ' is-selected' : ''}${result ? ` answer-option--${result}` : ''}`
   const contents = <><span className="answer-letter" aria-hidden="true">{letter}</span><span lang={lang}>{text}</span>
     {result === 'correct' ? <><Check size={19} aria-hidden="true" /><span className="sr-only">Đáp án đúng</span></>

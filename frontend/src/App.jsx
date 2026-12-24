@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardList, GraduationCap, House, Languages, Link2, LogOut, Menu, Sparkles, UserRound, X } from 'lucide-react'
-import { createBrowserRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router'
+import { Bell, BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardList, CloudOff, GraduationCap, House, Languages, Link2, LogOut, Menu, RotateCcw, Sparkles, UserRound, X } from 'lucide-react'
+import { createBrowserRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router'
 import { Avatar, Brand, Breadcrumb, Button, EmptyState, LoadingState } from './components'
 import { Home } from './dashboard'
 import Progress from './progress-page'
@@ -13,14 +13,23 @@ import { canAccess, getUnitStatus } from './learning'
 import { StudentProvider, useStudent } from './store'
 import { dashboardPath, loginPath, registerPath } from './demo-auth'
 import { DemoSessionProvider, useDemoSession } from './session'
+import { useLogout } from './logout'
+import { usePageTitle } from './page'
 import { Landing, PublicLayout } from './welcome'
 import { Login, Registration } from './auth-pages'
-import { AdminHome, ParentHome, RoleLayout, TeacherHome } from './role-pages'
-import { SchoolCatalog, SchoolHistory, SchoolHome, SchoolProgress, SchoolUnit } from './school'
+import { LiveFrame } from './live/shell'
+import { LiveHome } from './live/home'
+import { LiveCatalog } from './live/catalog'
+import { LiveUnit } from './live/unit'
+import { LiveLesson } from './live/lesson'
+import { LiveProgress } from './live/progress'
+import { LiveAttempt, LiveHistory } from './live/history'
+import { LiveVocabulary } from './live/vocabulary'
+import { LiveAccount } from './live/account'
 
-// A student signed in on the app server gets the server-fed page; the sample account keeps the Figma one.
-const byAccount = (Sample, School) => function Page() {
-  return useDemoSession().session?.server ? <School /> : <Sample />
+// Học sinh đăng nhập thật dùng trang gọi API (thư mục live); tài khoản mẫu giữ trang Figma.
+const byAccount = (Sample, Live) => function Page() {
+  return useDemoSession().session?.server ? <Live /> : <Sample />
 }
 
 const navigation = [
@@ -39,8 +48,7 @@ function NavItem({ item: { label, to, icon: Icon }, onNavigate }) {
 }
 
 function Sidebar({ open, close, closeButton }) {
-  const { logout } = useDemoSession()
-  const navigate = useNavigate()
+  const logout = useLogout()
   return <aside className={`sidebar ${open ? 'sidebar--open' : ''}`} id="student-sidebar">
     <div className="sidebar-top">
       <Brand to={dashboardPath} onClick={close} />
@@ -51,9 +59,10 @@ function Sidebar({ open, close, closeButton }) {
       {navigation.slice(0, 5).map(item => <NavItem item={item} key={item.to} onNavigate={close} />)}
       <p className="nav-label nav-label--personal">CÁ NHÂN</p>
       <NavItem item={navigation[5]} onNavigate={close} />
-      <button className="nav-item nav-signout" type="button" onClick={() => { logout(); navigate(loginPath, { replace: true }) }}>
+      <button className="nav-item nav-signout" type="button" disabled={logout.busy} onClick={logout.start}>
         <LogOut size={20} strokeWidth={1.85} aria-hidden="true" /> Đăng xuất
       </button>
+      {logout.dialog}
     </nav>
     <div className="sidebar-bottom">
       <div className="sidebar-tip">
@@ -66,11 +75,21 @@ function Sidebar({ open, close, closeButton }) {
   </aside>
 }
 
-function Header({ location, open, toggle, menuButton }) {
+function Header({ open, toggle, menuButton, breadcrumb, actions }) {
+  return <header className="topbar">
+    <div className="topbar-inner">
+      <div className="header-left">
+        <button className="icon-button menu-toggle" ref={menuButton} type="button" onClick={toggle} aria-label={open ? 'Đóng menu' : 'Mở menu'} aria-controls="student-sidebar" aria-expanded={open}>{open ? <X size={23} /> : <Menu size={23} />}</button>
+        {breadcrumb}
+      </div>
+      <div className="header-actions">{actions}</div>
+    </div>
+  </header>
+}
+
+function SampleBreadcrumb() {
+  const location = useLocation()
   const student = useStudent()
-  const { profile, seenNotice, markNotice } = student
-  const [noticeOpen, setNoticeOpen] = useState(false)
-  const notice = useRef(null)
   const [section, id, lesson] = location.pathname.split('/').filter(Boolean)
   const current = navigation.find(item => item.to === `/${section || ''}`)
   const unit = section === 'chuong-trinh' && units.find(item => item.id === Number(id))
@@ -83,6 +102,14 @@ function Header({ location, open, toggle, menuButton }) {
   if (unitOpen && lesson) crumbs.push({ label: unit.lessons.find(item => item.id === lesson)?.title || 'Bài học' })
   if (section === 'chuong-trinh' && id === 'on-tap' && lesson) crumbs.push({ label: `Review ${lesson}` })
   if (section === 'lich-su' && id) crumbs.push({ label: 'Kết quả' })
+  usePageTitle(crumbs.at(-1).label)
+  return <Breadcrumb items={crumbs} />
+}
+
+function SampleActions() {
+  const { profile, seenNotice, markNotice } = useStudent()
+  const [noticeOpen, setNoticeOpen] = useState(false)
+  const notice = useRef(null)
 
   useEffect(() => {
     if (!noticeOpen) return
@@ -101,13 +128,7 @@ function Header({ location, open, toggle, menuButton }) {
     }
   }, [noticeOpen])
 
-  return <header className="topbar">
-    <div className="topbar-inner">
-      <div className="header-left">
-        <button className="icon-button menu-toggle" ref={menuButton} type="button" onClick={toggle} aria-label={open ? 'Đóng menu' : 'Mở menu'} aria-controls="student-sidebar" aria-expanded={open}>{open ? <X size={23} /> : <Menu size={23} />}</button>
-        <Breadcrumb items={crumbs} />
-      </div>
-      <div className="header-actions">
+  return <>
         <div ref={notice} className="notice-wrap">
           <button type="button" className="icon-button notification-button" aria-label="Thông báo" aria-expanded={noticeOpen} aria-controls={noticeOpen ? 'student-notice' : undefined} onClick={() => { setNoticeOpen(!noticeOpen); if (!noticeOpen) markNotice() }}>
             <Bell size={21} strokeWidth={1.8} />{!seenNotice && profile.reminders && <span className="notification-dot" />}
@@ -118,12 +139,15 @@ function Header({ location, open, toggle, menuButton }) {
         </div>
         <span className="header-divider" />
         <Link className="profile-link" to="/tai-khoan" aria-label={`Tài khoản của ${profile.name}`}><Avatar /><span><strong>{profile.name}</strong><small>Học sinh lớp 6</small></span><ChevronDown size={15} className="profile-chevron" aria-hidden="true" /></Link>
-      </div>
-    </div>
-  </header>
+  </>
 }
 
-function Shell() {
+function SampleFrame() {
+  const { pathname } = useLocation()
+  return <Shell breadcrumb={<SampleBreadcrumb />} actions={<SampleActions key={pathname} />} />
+}
+
+function Shell({ breadcrumb, actions }) {
   const [open, setOpen] = useState(false)
   const location = useLocation()
   const menuButton = useRef(null)
@@ -154,20 +178,27 @@ function Shell() {
     {open && <button className="nav-scrim" type="button" tabIndex={-1} onClick={closeMenu} aria-label="Đóng menu" />}
     <div className="app-main" inert={open}>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
-      <Header key={location.pathname} location={location} open={open} toggle={() => setOpen(true)} menuButton={menuButton} />
+      <Header breadcrumb={breadcrumb} actions={actions} open={open} toggle={() => setOpen(true)} menuButton={menuButton} />
       <main className="page-container" id="main-content" tabIndex={-1}><Outlet /></main>
     </div>
   </div>
 }
 
 export function NotFound() {
+  usePageTitle('Không tìm thấy trang')
   return <EmptyState page icon={Link2} title="Không tìm thấy trang" description="Đường dẫn này có thể không tồn tại hoặc đã thay đổi." action={<Button to="/">Về trang chủ</Button>} />
 }
 
 function ProtectedWorkspace() {
-  const { session } = useDemoSession()
-  if (!session) return <Navigate to={loginPath} replace state={{ signInRequired: true }} />
-  return <StudentProvider key={session.id} account={session}><Shell /></StudentProvider>
+  const { status, session, reason, recheck } = useDemoSession()
+  const { pathname, search } = useLocation()
+  if (status === 'checking') return <LoadingState />
+  if (status === 'offline') return <EmptyState page icon={CloudOff} title="Chưa kết nối được" description="Em kiểm tra mạng rồi thử lại nhé."
+    action={<Button onClick={recheck}><RotateCcw size={17} aria-hidden="true" /> Thử lại</Button>} />
+  // Tự đăng xuất thì không nhớ trang cũ: người dùng máy tiếp theo có thể là em khác.
+  if (!session) return <Navigate to={loginPath} replace state={reason === 'signedOut' ? null : { signInRequired: true, expired: reason === 'expired', from: pathname + search }} />
+  if (session.server) return <LiveFrame key={session.id} Shell={Shell} />
+  return <StudentProvider key={session.id} account={session}><SampleFrame /></StudentProvider>
 }
 
 const router = createBrowserRouter([{
@@ -180,22 +211,17 @@ const router = createBrowserRouter([{
       { path: registerPath, Component: Registration },
       { path: '*', Component: NotFound },
     ] },
-    { Component: RoleLayout, children: [
-      { path: 'giao-vien', Component: TeacherHome },
-      { path: 'phu-huynh', Component: ParentHome },
-      { path: 'quan-tri', Component: AdminHome },
-    ] },
     { Component: ProtectedWorkspace, children: [
-      { path: dashboardPath, Component: byAccount(Home, SchoolHome) },
-      { path: 'chuong-trinh', Component: byAccount(Catalog, SchoolCatalog) },
-      { path: 'chuong-trinh/on-tap/:reviewId', Component: Review },
-      { path: 'chuong-trinh/:unitId', Component: byAccount(Unit, SchoolUnit) },
-      { path: 'chuong-trinh/:unitId/:lessonId', Component: Lesson },
-      { path: 'tien-do', Component: byAccount(Progress, SchoolProgress) },
-      { path: 'lich-su', Component: byAccount(History, SchoolHistory) },
-      { path: 'lich-su/:attemptId', Component: Result },
-      { path: 'tu-vung', Component: Vocabulary },
-      { path: 'tai-khoan', Component: Account },
+      { path: dashboardPath, Component: byAccount(Home, LiveHome) },
+      { path: 'chuong-trinh', Component: byAccount(Catalog, LiveCatalog) },
+      { path: 'chuong-trinh/on-tap/:reviewId', Component: byAccount(Review, NotFound) },
+      { path: 'chuong-trinh/:unitId', Component: byAccount(Unit, LiveUnit) },
+      { path: 'chuong-trinh/:unitId/:lessonId', Component: byAccount(Lesson, LiveLesson) },
+      { path: 'tien-do', Component: byAccount(Progress, LiveProgress) },
+      { path: 'lich-su', Component: byAccount(History, LiveHistory) },
+      { path: 'lich-su/:attemptId', Component: byAccount(Result, LiveAttempt) },
+      { path: 'tu-vung', Component: byAccount(Vocabulary, LiveVocabulary) },
+      { path: 'tai-khoan', Component: byAccount(Account, LiveAccount) },
     ] },
   ],
 }])

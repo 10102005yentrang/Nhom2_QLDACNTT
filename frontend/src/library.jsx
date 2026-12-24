@@ -130,8 +130,7 @@ const passwordFields = [
 ]
 
 function ChangePassword() {
-  const { session, changePassword, logout } = useDemoSession()
-  const navigate = useNavigate()
+  const { changeSamplePassword } = useDemoSession()
   const [values, setValues] = useState(emptyPasswords)
   const [errors, setErrors] = useState({})
   const [changed, setChanged] = useState(false)
@@ -143,28 +142,21 @@ function ChangePassword() {
     setChanged(false)
   }
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
-    const next = await changePassword(values)
+    const next = changeSamplePassword(values)
     setErrors(next)
     if (Object.keys(next).length) return focusError('account-password', next)
-    if (session.server) {
-      // The server ends every session after a password change.
-      navigate(loginPath, { replace: true, state: { passwordChanged: true } })
-      return logout()
-    }
     setValues(emptyPasswords)
     setChanged(true)
   }
 
-  return <ActivityCard icon={LockKeyhole} title={session.server ? 'Đổi mật khẩu' : 'Đổi mật khẩu thử nghiệm'}>
-    <p id="demo-password-note" className="card-copy">{session.server
-      ? 'Mật khẩu mới cần 12–128 ký tự. Sau khi đổi, em đăng nhập lại bằng mật khẩu mới.'
-      : <>Tài khoản mẫu: mật khẩu chỉ đổi trong tab này. Sau khi tải lại trang, mật khẩu trở về <code>{demoPassword}</code>.</>}</p>
+  return <ActivityCard icon={LockKeyhole} title="Đổi mật khẩu thử nghiệm">
+    <p id="demo-password-note" className="card-copy">Tài khoản mẫu: mật khẩu chỉ đổi trong tab này. Sau khi tải lại trang, mật khẩu trở về <code>{demoPassword}</code>.</p>
     <form className="account-password-form" noValidate onSubmit={submit}>
       {passwordFields.map(([name, label]) => <PasswordField key={name} id={`account-password-${name}`} name={name} label={label}
         autoComplete="off" maxLength={128} value={values[name]} onChange={update} error={errors[name]}
-        placeholder={name === 'password' ? (session.server ? 'Ít nhất 12 ký tự' : 'Ít nhất 6 ký tự') : undefined} aria-describedby={name === 'current' ? 'demo-password-note' : undefined} />)}
+        placeholder={name === 'password' ? 'Ít nhất 6 ký tự' : undefined} aria-describedby={name === 'current' ? 'demo-password-note' : undefined} />)}
       {changed && <Alert>Đã đổi mật khẩu thử nghiệm. Em có thể dùng mật khẩu mới để đăng nhập lại trong tab này.</Alert>}
       <Button type="submit">Đổi mật khẩu</Button>
     </form>

@@ -63,4 +63,4 @@ Standalone ngoài Docker: cài dependencies bằng npm ci, copy backend/.env.exa
 
 Test: `docker compose exec backend npm test` (chạy các file `test/**/*.test.js`). Mỗi file test tự tạo rồi xóa một database `english6_test_*`; quyền tạo do `db/init/00_test_grants.sh` cấp, volume có từ trước phải chạy script này một lần, xem [README.md](../README.md).
 
-Đây là đủ 20 API của contract. Chưa có: bài mẫu của bài `SELF` (`post_submit.sample` luôn là `null`) và học liệu thật đã duyệt. Frontend chưa nối vào các API này. Không coi chế độ demo frontend là backend đã triển khai.
+Đây là đủ 20 API của contract. Chưa có: bài mẫu của bài `SELF` (`post_submit.sample` luôn là `null`) và học liệu thật đã duyệt. Frontend đã nối vào các API này khi học sinh dùng tài khoản thật. Không coi chế độ "Dùng tài khoản mẫu" là backend đã triển khai.

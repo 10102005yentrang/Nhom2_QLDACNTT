@@ -5,14 +5,7 @@ export const demoPassword = 'English6Demo'
 export const demoAccount = { id: 'demo', username: 'demo', name: 'Minh Anh' }
 export const normalizeUsername = username => username.trim().toLowerCase()
 
-export function readDemoProfile(value) {
-  if (!value || typeof value.id !== 'string' || typeof value.username !== 'string' || typeof value.name !== 'string') return null
-  const username = normalizeUsername(value.username)
-  if (!value.id || !username || !value.name.trim()) return null
-  return { id: value.id, username, name: value.name }
-}
-
-function validateNewPassword(password, confirmation) {
+export function validateNewPassword(password, confirmation) {
   const errors = {}
   if (!password.trim()) errors.password = 'Em hãy nhập mật khẩu.'
   else if (password.length < 6) errors.password = 'Mật khẩu cần có ít nhất 6 ký tự.'
@@ -30,6 +23,14 @@ export function validatePasswordChange({ current, password, confirmation }, expe
     ...validateNewPassword(password, confirmation),
     ...(password === expectedPassword ? { password: 'Mật khẩu mới phải khác mật khẩu hiện tại.' } : {}),
   }
+}
+
+// Báo sớm trước khi gửi; máy chủ kiểm tra lại cùng quy tắc (contract mục 3).
+export function validateRegistration({ full_name: fullName, username, password, confirmation }) {
+  const errors = {}
+  if (!fullName.trim()) errors.full_name = 'Em hãy nhập họ và tên.'
+  if (!/^[a-z0-9_.]{3,32}$/.test(normalizeUsername(username))) errors.username = 'Tên đăng nhập cần 3–32 ký tự, chỉ gồm chữ không dấu, số, dấu chấm hoặc gạch dưới.'
+  return { ...errors, ...validateNewPassword(password, confirmation) }
 }
 
 export function validateLogin({ username, password }) {
