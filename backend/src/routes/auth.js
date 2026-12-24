@@ -1,4 +1,4 @@
-// API tài khoản: đăng ký, đăng nhập, đăng xuất, học sinh đang đăng nhập.
+// API tài khoản: đăng ký, đăng nhập, đăng xuất, đổi mật khẩu, học sinh đang đăng nhập.
 const express = require('express');
 const account = require('../services/account');
 const requireAuth = require('../middleware/require-auth');
@@ -15,7 +15,7 @@ router.post('/register', async (req, res) => {
 
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
-  const student = await account.login(req.body);
+  const student = await account.login(req.body, req.ip);
   startSession(res, student.student_id);
   res.json({ data: student });
 });
@@ -29,6 +29,12 @@ router.post('/logout', (req, res) => {
 // GET /api/auth/me
 router.get('/me', requireAuth, (req, res) => {
   res.json({ data: req.student });
+});
+
+// PUT /api/auth/password: phiên hiện tại giữ nguyên
+router.put('/password', requireAuth, async (req, res) => {
+  await account.changePassword(req.student, req.body, req.ip);
+  res.status(204).end();
 });
 
 module.exports = router;

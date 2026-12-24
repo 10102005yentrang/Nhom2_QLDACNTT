@@ -158,14 +158,14 @@ describe('API 10: lưu nháp', () => {
     assert.deepEqual((await stored(id)).map((row) => row.given_value.length), [1000, 5]);
   });
 
-  it('câu MULTI_CHOICE, MULTI_FIELD: nhận null, [] và {} như chưa trả lời; có đáp án thì INVALID_ANSWER (Q18, Q41)', async () => {
+  it('câu MULTI_CHOICE, MULTI_FIELD: nhận null, [] và {} như chưa trả lời; sai kiểu thì INVALID_ANSWER (Q41)', async () => {
     const s = await setup([t.make.multiChoiceQuestion(['A', 'C']), t.make.multiFieldQuestion({ F01: 'is' })]);
     const id = await open(s.client, s.activity);
     for (const values of [[null, null], [[], {}]]) {
       assert.deepEqual(await save(s.client, id, s.activity, values), { attempt_id: id, answered: 0, total: 2, percent: 0 });
     }
     assert.deepEqual(await draftOf(s.client, s.activity), { attempt_id: id, answers: [] });
-    for (const values of [[['A', 'C']], [undefined, { F01: 'is' }], ['A'], [undefined, 'is']]) {
+    for (const values of [['A'], [undefined, 'is'], [{}], [undefined, []]]) {
       expectError(await saveRaw(s.client, id, answersFor(s.activity, values)), 400, 'INVALID_ANSWER');
     }
     assert.deepEqual(await stored(id), []);

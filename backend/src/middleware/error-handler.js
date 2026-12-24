@@ -53,6 +53,9 @@ function errorHandler(err, req, res, next) {
     message = 'Không kết nối được cơ sở dữ liệu';
   }
 
+  // Chỉ lỗi 429 có retryAfter (số giây phải chờ).
+  if (err instanceof HttpError && err.retryAfter) res.set('Retry-After', String(err.retryAfter));
+
   if (status >= 500) {
     logError(req, err);
   }

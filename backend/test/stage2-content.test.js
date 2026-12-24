@@ -7,6 +7,8 @@ const { expectData, assertNoLeak, canary } = require('./helpers/expect');
 const t = useTestServer();
 beforeEach(() => t.db.clearData());
 
+// API 8 content của hoạt động không khai báo gì (Đợt 2, B1).
+const EMPTY_CONTENT = { widget: null, blocks: [], self_items: [], self_study_note: null, requires_text: false };
 const EMPTY_PROGRESS = { status: 'NOT_STARTED', done_activities: 0, total_activities: 0, percent: 0 };
 
 // Unit mở sẵn, một Lesson trống, một học sinh.
@@ -103,7 +105,7 @@ describe('dạng dữ liệu (so đúng tập khóa và kiểu)', () => {
       activity_id: activity.activity_id, lesson_id: s.lesson.lesson_id, code: 'U01-GS-A02', sort_order: 2,
       skill: 'READING', grading_mode: 'AUTO', activity_type: 'TRUE_FALSE', instruction: 'Đọc thông báo rồi chọn.',
       required: true, status: 'NOT_STARTED', percent: 0, latest_score: null, best_score: null,
-      content: { widget: null, blocks: [{ type: 'TEXT', text: 'The dev club meets every Friday in Room 9.' }] },
+      content: { ...EMPTY_CONTENT, blocks: [{ type: 'TEXT', text: 'The dev club meets every Friday in Room 9.' }] },
       audio: null, media: [],
       questions: [
         { question_id: first.question_id, code: 'Q01', sort_order: 1, prompt: 'The dev club meets on Monday.', points: 1, media_id: null, input },
@@ -113,13 +115,12 @@ describe('dạng dữ liệu (so đúng tập khóa và kiểu)', () => {
     });
   });
 
-  it('SELF và NONE: không câu hỏi, không nháp, self_assessment luôn null ở Đợt 1 (Q19)', async () => {
+  it('SELF và NONE: không câu hỏi, không nháp', async () => {
     const s = await setup();
     for (const grading_mode of ['SELF', 'NONE']) {
       const activity = await t.make.activity(s.lesson, { grading_mode });
-      await t.make.selfAssessment(s.client.student, activity, { text_answer: 'Bài viết của em', checklist_json: ['C01'] });
       const data = await open(s.client, activity);
-      assert.deepEqual([data.questions, data.draft, data.self_assessment], [[], null, null]);
+      assert.deepEqual([data.questions, data.draft], [[], null]);
       assert.equal(data.grading_mode, grading_mode);
     }
   });
@@ -194,7 +195,7 @@ describe('nội dung hiển thị', () => {
       },
     });
     const { content } = await open(s.client, activity);
-    assert.deepEqual(Object.keys(content).sort(), ['blocks', 'widget']);
+    assert.deepEqual(Object.keys(content).sort(), Object.keys(EMPTY_CONTENT).sort());
     assert.equal(content.widget, 'READING_CARD');
     assert.deepEqual(content.blocks, [
       { type: 'TEXT', text: 'Đoạn một' },
@@ -234,7 +235,7 @@ describe('nội dung hiển thị', () => {
     const s = await setup();
     const activity = await t.make.activity(s.lesson, { content_json: { published: true } });
     const data = await open(s.client, activity);
-    assert.deepEqual([data.content, data.media, data.audio, data.required], [{ widget: null, blocks: [] }, [], null, false]);
+    assert.deepEqual([data.content, data.media, data.audio, data.required], [EMPTY_CONTENT, [], null, false]);
   });
 });
 

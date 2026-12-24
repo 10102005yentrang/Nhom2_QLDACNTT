@@ -10,6 +10,8 @@ const errorHandler = require('./middleware/error-handler');
 const app = express();
 
 app.disable('x-powered-by');
+// Quyết định req.ip, dùng để chống dò mật khẩu; xem TRUST_PROXY ở backend/README.md.
+app.set('trust proxy', config.trustProxy);
 // Đặt trước mọi middleware để cả response lỗi cũng không bị trình duyệt lưu lại.
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');

@@ -54,6 +54,12 @@ validate() {
         if (x.data[0].access !== "OPEN") throw Error("Expected Unit 1 to be open for a new student");
       } else if (kind === "lessons") {
         if (!Array.isArray(x.data) || x.data.length !== 8 || x.data[0].code !== "U01-GS") throw Error("Expected eight seeded Unit 1 lessons");
+      } else if (kind === "can-do") {
+        if (!Array.isArray(x.data) || x.data.length === 0 || x.data.some(item => item.checked)) throw Error("Expected unchecked can-do items");
+      } else if (kind === "vocabulary") {
+        if (!Array.isArray(x.data) || x.data.length === 0 || !x.data[0].word) throw Error("Expected seeded vocabulary");
+      } else if (kind === "history") {
+        if (!Array.isArray(x.data) || x.meta?.total !== 0) throw Error("Expected an empty history for a new student");
       } else {
         throw Error("Unknown check");
       }
@@ -90,4 +96,8 @@ get_as_student /api/units | validate units "$@"
 echo "PASS: 4 demo units"
 get_as_student /api/units/1/lessons | validate lessons "$@"
 echo "PASS: 8 demo Unit 1 lessons"
+get_as_student /api/units/1/can-do | validate can-do "$@"
+get_as_student '/api/vocabulary?unit_id=1' | validate vocabulary "$@"
+get_as_student /api/attempts | validate history "$@"
+echo "PASS: can-do, vocabulary and attempt history"
 echo "PASS: all environment smoke checks"

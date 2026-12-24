@@ -87,6 +87,20 @@ Lỗi: `400 VALIDATION_ERROR`, `409 USERNAME_TAKEN`.
 
 Body gồm `username`, `password`. `200` trả cùng dạng với đăng ký, kèm cookie. Sai tên hay sai mật khẩu đều trả `401 INVALID_CREDENTIALS` với cùng một thông báo, để không lộ tên nào đã tồn tại.
 
+Chống dò mật khẩu: đếm số lần nhập sai trong 15 phút, tính từ lần sai đầu tiên.
+
+| Đếm theo | Số lần sai | Phải chờ |
+|---|---|---|
+| Địa chỉ IP và tên đăng nhập | 10 | 5 phút |
+| Địa chỉ IP, gộp mọi tên | 100 | 15 phút |
+
+- Đang phải chờ thì mọi lần gọi trả `429 TOO_MANY_ATTEMPTS`, kể cả khi mật khẩu đúng. Header `Retry-After` là số giây còn lại, `message` đã ghi thời gian chờ cho học sinh.
+- Đăng nhập đúng xóa số đếm của tên đó ở IP đó. Tên không tồn tại cũng bị đếm và chặn y hệt.
+- Không khóa tài khoản: học sinh ở IP khác vẫn đăng nhập được, phiên đang có vẫn dùng được. `failed_login_count` chỉ để theo dõi.
+- Số đếm nằm trong bộ nhớ của backend: khởi động lại là đếm lại từ đầu. IPv6 đếm theo dải /64. Cấu hình IP khi có proxy: `TRUST_PROXY` trong `backend/README.md`.
+
+Phần này thay cho đề xuất ở điểm 5 của mục 8.
+
 ### POST /api/auth/logout
 
 `204`, xóa cookie. Gọi khi chưa đăng nhập vẫn trả `204`.
@@ -98,6 +112,10 @@ Body gồm `username`, `password`. `200` trả cùng dạng với đăng ký, k�
 ### PUT /api/auth/password (Đợt 2)
 
 Body gồm `current_password`, `new_password`. `204`. Sai mật khẩu hiện tại trả `400 WRONG_PASSWORD`, không dùng `401` vì `401` khiến frontend hiểu là hết phiên.
+
+- Thiếu trường, `new_password` sai quy tắc ở phần đăng ký, hoặc trùng mật khẩu hiện tại: `400 VALIDATION_ERROR`.
+- Sai mật khẩu hiện tại cũng được đếm như đăng nhập sai, nên có thể trả `429 TOO_MANY_ATTEMPTS`.
+- Phiên hiện tại và phiên trên máy khác vẫn dùng được cho đến khi hết hạn.
 
 ## 4. Nội dung học
 
@@ -179,7 +197,10 @@ Trả các trường của Lesson như trên và thêm `activities`, chưa có c
     "latest_score": null, "best_score": null,
     "content": {
       "widget": null,
-      "blocks": [{ "type": "TEXT", "text": "The dev club meets every Friday in Room 9." }]
+      "blocks": [{ "type": "TEXT", "text": "The dev club meets every Friday in Room 9." }],
+      "self_items": [],
+      "self_study_note": null,
+      "requires_text": false
     },
     "audio": null,
     "media": [],
@@ -212,6 +233,12 @@ Trả các trường của Lesson như trên và thêm `activities`, chưa có c
 
 - Nội dung ví dụ do nhóm tự viết, không lấy từ SGK.
 - `draft` là `null` khi chưa có lượt đang làm. Mở trang không tạo lượt làm.
+- Các trường trong `content` luôn có mặt:
+  - `self_items`: câu hỏi mở của bài `SELF`, `[{ "code", "prompt" }]`.
+  - `self_study_note`: lời dặn khi học một mình, hoặc `null`.
+  - `requires_text`: `true` khi bài `SELF` phải viết mới xác nhận được.
+- Khối `CONTEXT_REF` là nội dung lấy từ một hoạt động khác, ví dụ bài đọc dùng chung: `{ "type": "CONTEXT_REF", "activity_id", "title", "blocks" }`. `title` là `instruction` của hoạt động gốc, `blocks` là các khối của nó, hình có trong `media`. Hoạt động gốc chưa xuất bản hoặc thuộc Unit chưa mở thì không có khối này.
+- `self_assessment` là `null` với hoạt động không phải `SELF`, hoặc khi chưa làm. Dạng của nó: xem API 15.
 - `audio` và từng phần tử của `media` có dạng `{ "media_id", "media_type", "url", "duration_sec" }`.
 - **Backend chỉ trả đúng các trường ở trên, không trả nguyên `content_json` hay `options_json`.** Không bao giờ trả trước khi nộp: đáp án, `answer_key`, `source_ref`, `grading_codec`, `verification_status`, bài mẫu, lời thoại bài nghe.
 
@@ -226,9 +253,14 @@ Trả các trường của Lesson như trên và thêm `activities`, chưa có c
 | `MULTI_CHOICE` | Mảng mã | `["A", "C"]` | Chọn nhiều đáp án |
 | `MULTI_FIELD` | Object | `{ "F01": "is", "F02": "are" }` | Câu có nhiều ô, chấm cả câu |
 
-Đợt 1 làm `SINGLE_CHOICE` và `TEXT`. Hai kiểu còn lại theo contract v2.2 trong PR 9, làm sau khi PR đó vào `main`.
+Với `SINGLE_CHOICE` và `MULTI_CHOICE`, `input` có `choices` là `[{ "id", "label" }]`. Với `MULTI_FIELD`, `input` có `fields` là `[{ "id", "label" }]`.
 
-Chưa trả lời là `null`. Chuỗi rỗng, mảng rỗng và object rỗng cũng tính là chưa trả lời.
+- `MULTI_CHOICE`: thứ tự mã không quan trọng, server trả về theo thứ tự đã sắp xếp. Mã lặp lại trả `INVALID_ANSWER`.
+- `MULTI_FIELD`: gửi các ô đang có chữ. Ô rỗng hoặc chỉ có khoảng trắng là chưa điền, không được lưu. Ô không thuộc câu trả `INVALID_ANSWER`.
+- Mỗi ô nhập (`TEXT` và từng ô của `MULTI_FIELD`) dài tối đa 1000 ký tự, trừ khi học liệu quy định khác.
+- `value` khi trả về (nháp, kết quả) và `correct_value` cùng dạng với bảng trên, không phải chuỗi JSON.
+
+Chưa trả lời là `null`. Chuỗi rỗng, mảng rỗng và object rỗng cũng tính là chưa trả lời. Câu `MULTI_FIELD` còn thiếu ô vẫn được lưu và trả lại, nhưng tính là chưa trả lời ở `answered`, `percent` và `DONE`; nộp thì sai.
 
 ## 5. Làm bài tự chấm
 
@@ -282,7 +314,7 @@ Body giống API 10 và không bắt buộc. Nên gửi toàn bộ câu trả l�
 
 - **Nộp lại cùng `attempt_id`** (do mạng lỗi hoặc bấm hai lần) trả lại đúng kết quả cũ với `200`, bỏ qua body, không chấm lại. `unlocked_unit_id` khi đó là `null`.
 - **Còn câu trống:** frontend cảnh báo trước khi gọi. Server vẫn nhận, câu trống tính 0 điểm và hoạt động chưa `DONE`.
-- `correct_value` là đáp án chính (`is_primary`).
+- `correct_value` là đáp án chính (`is_primary`). Đáp án dạng chữ là bản đã chuẩn hóa thành chữ thường, vì học liệu không lưu chữ hoa gốc. Giao diện nên ghi chú máy chấm không phân biệt chữ hoa, chữ thường.
 - `unlocked_unit_id` là Unit vừa được mở nhờ lần nộp này.
 
 ## 6. Tiến độ, lịch sử và phần Đợt 2
@@ -313,7 +345,10 @@ Tham số: `activity_id` (không bắt buộc), `page` từ 1, `page_size` mặc
   "data": [
     {
       "attempt_id": 501, "activity_id": 101, "activity_code": "U01-GS-A02",
-      "unit_id": 1, "lesson_id": 1, "score": 50, "max_score": 100,
+      "instruction": "Read the notice. Choose True or False.",
+      "unit_id": 1, "unit_type": "UNIT", "unit_number": 1, "unit_title": "[THỬ] Unit 1",
+      "lesson_id": 1, "lesson_type": "GS", "lesson_title": "[THỬ] Getting Started",
+      "score": 50, "max_score": 100,
       "submitted_at": "2026-12-23T09:30:00.000Z"
     }
   ],
@@ -321,9 +356,12 @@ Tham số: `activity_id` (không bắt buộc), `page` từ 1, `page_size` mặc
 }
 ```
 
+- Tham số sai (không phải số nguyên dương, `page_size` quá 50) trả `400 VALIDATION_ERROR`. Trang vượt quá trả mảng rỗng, `total` vẫn đúng.
+- Gồm cả lượt của hoạt động đã gỡ xuất bản, nên không phải `activity_id` nào ở đây cũng mở lại được bằng API 8.
+
 ### GET /api/attempts/:id (Đợt 2)
 
-Lượt đã nộp trả cùng dạng với API 11, trừ `activity`, `lesson_progress` và `unlocked_unit_id`. Lượt nháp trả cùng dạng với API 9, không có đáp án đúng.
+Lượt đã nộp trả cùng dạng với API 11, trừ `activity`, `lesson_progress` và `unlocked_unit_id`. Lượt nháp trả cùng dạng với API 9, không có đáp án đúng. Xem được cả khi hoạt động đã gỡ xuất bản.
 
 ### PUT /api/activities/:id/self-assessment (Đợt 2)
 
@@ -341,7 +379,10 @@ Dùng cho hoạt động `SELF`. Gửi trạng thái đầy đủ hiện tại:
     "post_submit": {
       "sample": null,
       "checklist": [{ "id": "C01", "label": "Em đã viết đủ câu" }, { "id": "C02", "label": "Em đã đọc lại bài" }]
-    }
+    },
+    "activity": { "status": "IN_PROGRESS", "percent": 50, "latest_score": null, "best_score": null },
+    "lesson_progress": { "status": "IN_PROGRESS", "done_activities": 1, "total_activities": 2, "percent": 50 },
+    "unlocked_unit_id": null
   }
 }
 ```
@@ -349,20 +390,33 @@ Dùng cho hoạt động `SELF`. Gửi trạng thái đầy đủ hiện tại:
 - `confirmed: false` là lưu nháp. `confirmed: true` là đã nộp hoặc bấm "Đã làm", và không quay lại `false` được.
 - `post_submit` là `null` cho đến khi `confirmed` là `true` (SD-03: bài mẫu và checklist hiện sau khi nộp).
 - Server tự tính `word_count` và `status`. `DONE` khi đã xác nhận, đủ mọi mục checklist và có bài viết nếu hoạt động yêu cầu.
-- `self_assessment` trong API 8 có cùng dạng này.
+- `self_assessment` trong API 8 có cùng dạng này, trừ `activity`, `lesson_progress` và `unlocked_unit_id`.
+- Phải gửi đủ ba trường, thiếu trả `400 VALIDATION_ERROR`. `text_answer` là chuỗi tối đa 5000 ký tự hoặc `null`; `checklist` chỉ gồm mã của hoạt động, không lặp.
+- Hoạt động có `requires_text` mà bài viết trống: không xác nhận được, và đã xác nhận rồi thì không xóa trống bài được (`400`, lỗi ở `text_answer`).
+- Mã trong checklist lấy từ `post_submit`, nên học sinh xác nhận trước rồi mới đánh dấu, mỗi lần đổi gửi lại API này.
+- Đã `DONE` thì giữ `DONE` và 100%, kể cả khi bỏ bớt mục hay sửa bài.
+- `sample` hiện luôn là `null`: bài mẫu chưa có trong database.
+- Hoạt động không phải `SELF` trả `409 WRONG_GRADING_MODE`.
 
 ### POST /api/activities/:id/confirm (Đợt 2)
 
-Dùng cho hoạt động `NONE`, không có body. `200` trả `activity`, `lesson_progress`, `unlocked_unit_id` như API 11. Gọi lại không đổi kết quả. Lưu vào `self_assessment` với `confirmed` đúng và `status` là `DONE`.
+Dùng cho hoạt động `NONE`, không có body. `200` trả `activity`, `lesson_progress`, `unlocked_unit_id` như API 11. Gọi lại không đổi kết quả. Lưu vào `self_assessment` với `confirmed` đúng và `status` là `DONE`. Hoạt động không phải `NONE` trả `409 WRONG_GRADING_MODE`.
 
 ### Now I can (Đợt 2)
 
 - `GET /api/units/:id/can-do` trả mảng `{ "can_do_id", "sort_order", "statement", "checked" }`.
-- `PUT /api/can-do/:id` nhận `{ "checked": true }`, trả lại mục đó.
+- `PUT /api/can-do/:id` nhận `{ "checked": true }`, trả lại mục đó. `checked` không phải `true`/`false` trả `400 VALIDATION_ERROR`.
+- Không ảnh hưởng tiến độ. Unit chưa mở trả `403` như API 6.
 
 ### GET /api/vocabulary (Đợt 2)
 
 Tham số `unit_id` hoặc `q`, cần ít nhất một. Trả mảng `{ "vocab_id", "unit_id", "word", "phonetic", "part_of_speech", "meaning_vi", "example", "audio" }`, chỉ từ các Unit đang mở. Không tìm thấy trả mảng rỗng.
+
+- `audio` có dạng như ở API 8, hoặc `null`.
+- `q`: tối đa 100 ký tự, tìm trong `word` và `meaning_vi`, không phân biệt hoa thường và dấu (`den ban` khớp `đèn bàn`).
+- Chỉ có `q`: tối đa 100 từ, xếp từ khớp nguyên trước, rồi từ bắt đầu bằng `q`, rồi còn lại.
+- Có `unit_id`: mọi từ khớp của Unit đó, theo thứ tự nhập. Có cả hai thì phải thỏa cả hai.
+- Thiếu cả hai, hoặc tham số sai: `400 VALIDATION_ERROR`. Unit không có trả `404`, chưa mở trả `403`.
 
 ## 7. Quy tắc server
 
@@ -372,17 +426,21 @@ Tham số `unit_id` hoặc `q`, cần ít nhất một. Trả mảng `{ "vocab_i
 2. `UNIT` đầu tiên theo `sort_order` luôn mở.
 3. `UNIT` khác mở khi `UNIT` liền trước đã `DONE`. `REVIEW` không nằm trong chuỗi này.
 4. Không xét điểm. Lesson trong Unit đã mở được chọn tự do.
-5. API 6 đến 11 và 15 đến 18 đều kiểm tra quyền Unit ở server, kể cả khi gọi thẳng.
+5. API 6 đến 11 và 15 đến 19 đều kiểm tra quyền Unit ở server, kể cả khi gọi thẳng. API 13 và 14 thì không: bài đã làm luôn xem lại được.
 
 ### Chấm điểm (BR-03)
 
 - Điểm = 100 × tổng `points` câu đúng / tổng `points` mọi câu, làm tròn 2 chữ số.
 - `EXACT`: so khớp chính xác. `NORMALIZED`: đưa về Unicode NFC, bỏ khoảng trắng hai đầu, gộp khoảng trắng liền nhau, đổi thành chữ thường rồi so. So sánh trong JavaScript, không dùng phép so sánh của MySQL vì nó bỏ qua dấu.
+- `MULTI_CHOICE`: đúng khi chọn đúng và đủ, không xét thứ tự. `MULTI_FIELD`: đúng khi mọi ô đều đúng sau khi chuẩn hóa như `NORMALIZED`. Không có điểm từng phần.
+- Chuẩn hóa ở server phải trùng với bộ nhập học liệu (`backend/db/content_import`); hai bên dùng chung các ca kiểm tra trong `golden_vectors.json`.
 - Đúng khi khớp một trong các `answer_key` của câu. Lưu `given_value` như học sinh nhập, chỉ chuẩn hóa lúc so.
 
 ### Tiến độ (BR-04, BR-05, BR-06)
 
 - `AUTO`: phần trăm = số câu đã trả lời / tổng số câu. `DONE` khi đã nộp một lượt trả lời đủ mọi câu, điểm thấp vẫn tính. Database chưa có cờ câu bắt buộc, nên mọi câu đều được coi là bắt buộc.
+- `SELF`: phần trăm = số mục checklist đã đánh dấu / tổng số mục. `DONE` khi đã xác nhận, đủ mọi mục và có bài viết nếu `requires_text`. Đủ mục mà chưa xác nhận thì là 100% nhưng chưa `DONE`.
+- `NONE`: 0% hoặc 100%, `DONE` khi đã xác nhận.
 - Lesson, Unit và chương trình tính theo số hoạt động bắt buộc đã xuất bản và `DONE`, không lấy trung bình điểm. Không có hoạt động bắt buộc nào thì không bao giờ `DONE`.
 - Đã `DONE` thì giữ `DONE` khi làm lại.
 
@@ -412,6 +470,7 @@ Tham số `unit_id` hoặc `q`, cần ít nhất một. Trả mảng `{ "vocab_i
 | 409 | `ATTEMPT_SUBMITTED` | Lưu nháp vào lượt đã nộp |
 | 409 | `WRONG_GRADING_MODE` | Gọi API không đúng loại hoạt động |
 | 413 | `PAYLOAD_TOO_LARGE` | Body quá 100 KB |
+| 429 | `TOO_MANY_ATTEMPTS` | Nhập sai mật khẩu quá nhiều lần, có header `Retry-After` |
 | 500 | `INTERNAL_ERROR` | Lỗi server, không lộ chi tiết |
 | 503 | `DB_UNAVAILABLE` | Không kết nối được MySQL |
 

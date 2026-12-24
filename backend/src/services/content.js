@@ -3,9 +3,13 @@
 const { pool } = require('../config/db');
 const HttpError = require('../utils/http-error');
 const {
-  loadCurriculum, loadQuestions, loadAnswers, findUnit, findLesson, findActivity, assertUnitOpen,
+  loadCurriculum, loadQuestions, loadDraft, findUnit, findLesson, findActivity, assertUnitOpen,
 } = require('./curriculum');
-const { readMediaRefs, toBlocks, toInput, questionMediaId } = require('../utils/activity-content');
+const { loadMedia } = require('./media');
+const { getSelfAssessment } = require('./self-assessment');
+const {
+  readMediaRefs, toBlocks, contextCodes, toSelfItems, requiresText, toInput, questionMediaId,
+} = require('../utils/activity-content');
 
 async function listUnits(studentId) {
   const units = await loadCurriculum(pool, studentId);
@@ -38,7 +42,8 @@ async function getLesson(studentId, lessonId) {
 }
 
 async function getActivity(studentId, activityId) {
-  const { unit, activity } = findActivity(await loadCurriculum(pool, studentId), activityId);
+  const units = await loadCurriculum(pool, studentId);
+  const { unit, activity } = findActivity(units, activityId);
   assertUnitOpen(unit);
 
   const [[row]] = await pool.query(
@@ -46,17 +51,22 @@ async function getActivity(studentId, activityId) {
     [activityId],
   );
   if (!row) throw new HttpError(404, 'ACTIVITY_NOT_FOUND', 'Không tìm thấy hoạt động này');
+  const content = row.content_json;
   const questions = await loadQuestions(pool, activityId);
+  const sources = await loadContextSources(units, contextCodes(content));
 
-  const { mediaIds, audioId } = collectMedia(row, questions);
+  const { mediaIds, audioId } = collectMedia(row, questions, sources);
   const mediaById = await loadMedia(audioId === null ? mediaIds : [...mediaIds, audioId]);
 
   return {
     ...toActivity(activity),
     lesson_id: activity.lesson_id,
     content: {
-      widget: typeof row.content_json.widget === 'string' ? row.content_json.widget : null,
-      blocks: toBlocks(row.content_json, (id) => mediaById.has(id)),
+      widget: typeof content.widget === 'string' ? content.widget : null,
+      blocks: buildBlocks(content, sources, (id) => mediaById.has(id)),
+      self_items: toSelfItems(content),
+      self_study_note: typeof content.self_study_note === 'string' ? content.self_study_note : null,
+      requires_text: activity.grading_mode === 'SELF' && requiresText(content),
     },
     audio: mediaById.get(audioId) ?? null,
     media: mediaIds.filter((id) => mediaById.has(id)).map((id) => mediaById.get(id)),
@@ -72,42 +82,66 @@ async function getActivity(studentId, activityId) {
         input: toInput(activity.activity_type, question.options_json),
       };
     }),
-    draft: await loadDraft(activity.draft_id),
-    self_assessment: null, // Đợt 2 (API 15)
+    draft: await getDraft(activity),
+    self_assessment: activity.grading_mode === 'SELF'
+      ? await getSelfAssessment(studentId, activityId, content)
+      : null,
   };
+}
+
+// Bài gốc của các khối CONTEXT_REF: Map mã -> { activity_id, instruction, content_json }.
+// Chỉ lấy bài học sinh tự mở được, để không lộ nội dung chưa xuất bản hay Unit còn khóa.
+async function loadContextSources(units, codes) {
+  const sources = new Map();
+  for (const unit of units.filter((item) => item.access === 'OPEN')) {
+    for (const activity of unit.lessons.flatMap((lesson) => lesson.activities)) {
+      if (activity.published && codes.has(activity.code)) sources.set(activity.code, activity);
+    }
+  }
+  if (sources.size === 0) return sources;
+  const [rows] = await pool.query(
+    'SELECT code, activity_id, instruction, content_json FROM activity WHERE activity_id IN (?)',
+    [[...sources.values()].map((activity) => activity.activity_id)],
+  );
+  return new Map(rows.map((row) => [row.code, row]));
+}
+
+// Khối nội dung với CONTEXT_REF đã thay bằng nội dung bài gốc. Media bị ẩn ở bài này hoặc ở
+// bài gốc thì không hiện. keepMedia(id): có giữ media_id này không.
+function buildBlocks(content, sources, keepMedia) {
+  const { hidden } = readMediaRefs(content);
+  const keep = (id) => !hidden.has(id) && keepMedia(id);
+  return toBlocks(content, keep, (code) => {
+    const source = sources.get(code);
+    if (!source) return null;
+    const { hidden: hiddenInSource } = readMediaRefs(source.content_json);
+    return {
+      type: 'CONTEXT_REF',
+      activity_id: source.activity_id,
+      title: source.instruction,
+      blocks: toBlocks(source.content_json, (id) => !hiddenInSource.has(id) && keep(id)),
+    };
+  });
 }
 
 // Media được phép hiện trước khi nộp: khai báo ở media_refs, hoặc chỉ được nhắc tới trong
 // câu hay khối nội dung (frontend vẫn cần url). Media bị ẩn không được nạp, nên media_id
 // của nó ở câu và khối cũng không trả về.
-function collectMedia({ content_json: content, audio_id: audio }, questions) {
+function collectMedia({ content_json: content, audio_id: audio }, questions, sources) {
   const { visible, hidden } = readMediaRefs(content);
   const add = (id) => {
     if (id !== null && !hidden.has(id)) visible.add(id);
     return true;
   };
-  toBlocks(content, add); // chỉ để thu media_id ở các khóa được phép
+  buildBlocks(content, sources, add); // chỉ để thu media_id ở các khóa được phép
   for (const question of questions) add(questionMediaId(question.options_json));
   return { mediaIds: [...visible], audioId: hidden.has(audio) ? null : audio };
 }
 
-async function loadMedia(ids) {
-  if (ids.length === 0) return new Map();
-  const [rows] = await pool.query(
-    'SELECT media_id, media_type, url, duration_sec FROM media_asset WHERE media_id IN (?)',
-    [ids],
-  );
-  return new Map(rows.map((row) => [row.media_id, {
-    media_id: row.media_id,
-    media_type: row.media_type,
-    url: row.url,
-    duration_sec: row.duration_sec === null ? null : Number(row.duration_sec),
-  }]));
-}
-
-async function loadDraft(attemptId) {
+async function getDraft({ activity_id: activityId, draft_id: attemptId }) {
   if (attemptId === null) return null;
-  return { attempt_id: attemptId, answers: await loadAnswers(pool, attemptId) };
+  const { answers } = await loadDraft(pool, attemptId, activityId);
+  return { attempt_id: attemptId, answers };
 }
 
 function toLesson(lesson) {

@@ -61,6 +61,8 @@ const config = {
   // Origin của frontend được gọi API trực tiếp (không qua proxy của Vite).
   corsOrigins: readList('CORS_ORIGIN', ['http://localhost:5173', 'http://127.0.0.1:5173']),
   sessionSecret,
+  // Số proxy của mình đứng trước backend. 0: không tin X-Forwarded-For, vì ai cũng tự ghi được.
+  trustProxy: readInt('TRUST_PROXY', 0, { min: 0, max: 10 }),
   db: {
     host: dbHost,
     port: readInt('DB_PORT', 3306, { max: 65535 }),

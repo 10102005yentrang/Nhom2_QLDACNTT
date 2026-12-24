@@ -4,9 +4,18 @@
 const HttpError = require('../utils/http-error');
 const { computeAccess } = require('../rules/access');
 const { activityProgress, groupProgress } = require('../rules/progress');
+const { toChecklist, tickedIds } = require('../utils/activity-content');
+const { toValue } = require('../utils/answers');
 
 // published, required chỉ tính khi đúng bằng JSON true ("true", 1 hay thiếu đều là không).
 const JSON_IS_TRUE = (key) => `(JSON_EXTRACT(a.content_json, '$.${key}') = CAST('true' AS JSON)) IS TRUE`;
+
+// Câu đã trả lời: có given_value; riêng MULTI_FIELD phải điền đủ mọi ô. Nơi duy nhất ghi quy tắc
+// này. Dùng với bí danh w (attempt_answer) và q (question). CASE để chỉ đọc JSON ở câu có JSON.
+const IS_ANSWERED = `CASE
+  WHEN JSON_UNQUOTE(JSON_EXTRACT(q.options_json, '$.input.type')) = 'MULTI_FIELD'
+  THEN IF(JSON_VALID(w.given_value), JSON_LENGTH(w.given_value) = JSON_LENGTH(q.options_json, '$.input.fields'), FALSE)
+  ELSE w.given_value IS NOT NULL END`;
 
 // db: pool, hoặc connection đang mở transaction.
 // Trả mảng Unit theo sort_order; mỗi Unit có access, progress, lessons; mỗi Lesson có
@@ -28,21 +37,23 @@ async function loadCurriculum(db, studentId) {
             a.activity_type, a.instruction,
             ${JSON_IS_TRUE('published')} AS published,
             ${JSON_IS_TRUE('required')} AS required,
+            JSON_EXTRACT(a.content_json, '$.checklist') AS checklist,
             (SELECT COUNT(*) FROM question q WHERE q.activity_id = a.activity_id) AS question_count
        FROM activity a
       ORDER BY a.lesson_id, a.sort_order`,
   );
   const [attempts] = await db.query(
     `SELECT t.attempt_id, t.activity_id, t.status, t.submitted_at, t.score,
-            COUNT(w.attempt_answer_id) AS total, COUNT(w.given_value) AS answered
+            COUNT(w.attempt_answer_id) AS total, COUNT(IF(${IS_ANSWERED}, 1, NULL)) AS answered
        FROM attempt t
        LEFT JOIN attempt_answer w ON w.attempt_id = t.attempt_id
+       LEFT JOIN question q ON q.question_id = w.question_id
       WHERE t.student_id = ?
       GROUP BY t.attempt_id`,
     [studentId],
   );
   const [selfRows] = await db.query(
-    'SELECT activity_id, status FROM self_assessment WHERE student_id = ?',
+    'SELECT activity_id, status, checklist_json FROM self_assessment WHERE student_id = ?',
     [studentId],
   );
 
@@ -53,18 +64,22 @@ async function loadCurriculum(db, studentId) {
   const lessonsByUnit = Map.groupBy(lessons, (row) => row.unit_id);
   const activitiesByLesson = Map.groupBy(activities, (row) => row.lesson_id);
   const attemptsByActivity = Map.groupBy(attempts, (row) => row.activity_id);
-  const selfStatus = new Map(selfRows.map((row) => [row.activity_id, row.status]));
+  const selfByActivity = new Map(selfRows.map((row) => [row.activity_id, row]));
 
   for (const activity of activities) {
     const own = attemptsByActivity.get(activity.activity_id) ?? [];
     activity.published = activity.published === 1;
     activity.required = activity.required === 1;
     activity.draft_id = own.find((item) => item.status === 'DRAFT')?.attempt_id ?? null;
+    const checklist = activity.grading_mode === 'SELF' ? toChecklist(activity.checklist) : [];
+    delete activity.checklist; // chỉ hiện sau khi xác nhận (API 15)
+    const self = selfByActivity.get(activity.activity_id);
     Object.assign(activity, activityProgress({
       gradingMode: activity.grading_mode,
       questionCount: activity.question_count,
       attempts: own,
-      selfStatus: selfStatus.get(activity.activity_id) ?? null,
+      self: self ? { status: self.status, ticked: tickedIds(checklist, self.checklist_json).length } : null,
+      checklistSize: checklist.length,
     }));
   }
 
@@ -101,10 +116,10 @@ async function loadQuestions(db, activityId) {
   return rows;
 }
 
-// Các câu đã trả lời của một lượt, { question_id, value }.
-async function loadAnswers(db, attemptId) {
+// Các câu có nội dung trong một lượt, { question_id, given_value, options_json, answered }.
+async function loadStoredAnswers(db, attemptId) {
   const [rows] = await db.query(
-    `SELECT w.question_id, w.given_value AS value
+    `SELECT w.question_id, w.given_value, q.options_json, ${IS_ANSWERED} AS answered
        FROM attempt_answer w
        JOIN question q ON q.question_id = w.question_id
       WHERE w.attempt_id = ? AND w.given_value IS NOT NULL
@@ -112,6 +127,14 @@ async function loadAnswers(db, attemptId) {
     [attemptId],
   );
   return rows;
+}
+
+// Lượt đang làm, dạng của API 9; API 8 và 14 dùng lại.
+async function loadDraft(db, attemptId, activityId) {
+  const answers = (await loadStoredAnswers(db, attemptId)).map((row) => (
+    { question_id: row.question_id, value: toValue(row.given_value, row.options_json) }
+  ));
+  return { attempt_id: attemptId, activity_id: activityId, status: 'DRAFT', answers };
 }
 
 function findUnit(units, unitId) {
@@ -148,5 +171,6 @@ function assertUnitOpen(unit) {
 }
 
 module.exports = {
-  loadCurriculum, loadQuestions, loadAnswers, findUnit, findLesson, findActivity, assertUnitOpen,
+  IS_ANSWERED, loadCurriculum, loadQuestions, loadStoredAnswers, loadDraft,
+  findUnit, findLesson, findActivity, assertUnitOpen,
 };

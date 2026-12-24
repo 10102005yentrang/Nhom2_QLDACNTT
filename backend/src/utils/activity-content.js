@@ -39,8 +39,38 @@ function readMediaRefs(contentJson) {
 }
 
 // Giữ media_id trong khối khi keepMedia(id) trả true.
-function toBlocks(contentJson, keepMedia) {
-  return asArray(contentJson.blocks).filter(isObject).map((block) => cleanBlock(block, keepMedia));
+// Khối CONTEXT_REF chỉ ghi mã của bài gốc: toContext(mã) trả khối thay thế, hoặc null để bỏ khối.
+// Không có toContext thì bỏ, nên bài gốc trỏ tiếp sang bài khác cũng không lặp vô hạn.
+function toBlocks(contentJson, keepMedia, toContext = () => null) {
+  return asArray(contentJson.blocks).filter(isObject)
+    .map((block) => (block.type === 'CONTEXT_REF' ? toContext(block.activity_code) : cleanBlock(block, keepMedia)))
+    .filter((block) => block !== null);
+}
+
+// Mã các bài gốc mà CONTEXT_REF trỏ tới.
+function contextCodes(contentJson) {
+  return new Set(asArray(contentJson.blocks).filter((block) => block?.type === 'CONTEXT_REF').map((block) => block.activity_code));
+}
+
+function toSelfItems(contentJson) {
+  return asArray(contentJson.self_items)
+    .filter((item) => typeof item?.code === 'string' && typeof item.prompt === 'string')
+    .map(({ code, prompt }) => ({ code, prompt }));
+}
+
+function requiresText(contentJson) {
+  return contentJson.completion?.requires_text === true;
+}
+
+// Checklist của bài SELF, { id, label }.
+function toChecklist(checklist) {
+  return toOptions(checklist);
+}
+
+// Các mục đã đánh dấu, theo thứ tự của checklist. ids: checklist_json đã lưu.
+function tickedIds(checklist, ids) {
+  const ticked = new Set(asArray(ids));
+  return checklist.map((item) => item.id).filter((id) => ticked.has(id));
 }
 
 function cleanBlock(value, keepMedia) {
@@ -85,4 +115,6 @@ function questionMediaId(optionsJson) {
   return isObject(optionsJson) ? asMediaId(optionsJson.media_id) : null;
 }
 
-module.exports = { readMediaRefs, toBlocks, toInput, questionMediaId };
+module.exports = {
+  readMediaRefs, toBlocks, contextCodes, toSelfItems, requiresText, toChecklist, tickedIds, toInput, questionMediaId,
+};

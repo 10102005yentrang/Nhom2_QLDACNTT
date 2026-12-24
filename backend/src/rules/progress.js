@@ -7,13 +7,16 @@ function percentOf(part, total) {
 
 // Tiến độ và điểm của một hoạt động.
 // attempts: mọi lượt của học sinh, { attempt_id, status, submitted_at, score, answered, total }
-//   total là số câu đã lưu trong lượt. Khi nộp mọi câu đều được lưu, kể cả câu trống, nên
+//   answered chỉ đếm câu trả lời đủ; total là số câu đã lưu trong lượt. Khi nộp mọi câu đều được lưu, kể cả câu trống, nên
 //   thêm câu hỏi sau này không làm lượt cũ thành "thiếu câu".
-// selfStatus: status trong self_assessment, hoặc null.
-function activityProgress({ gradingMode, questionCount, attempts, selfStatus }) {
+// self: dòng self_assessment của bài SELF hoặc NONE, { status, ticked }, hoặc null.
+// checklistSize: số mục checklist của bài SELF.
+function activityProgress({ gradingMode, questionCount, attempts, self, checklistSize }) {
   if (gradingMode !== 'AUTO') {
-    const status = { DONE: 'DONE', DRAFT: 'IN_PROGRESS' }[selfStatus] ?? 'NOT_STARTED';
-    return { status, percent: status === 'DONE' ? 100 : 0, latest_score: null, best_score: null };
+    const status = { DONE: 'DONE', DRAFT: 'IN_PROGRESS' }[self?.status] ?? 'NOT_STARTED';
+    // Đã DONE thì giữ 100, kể cả khi sau đó bỏ bớt mục. Đủ mục mà chưa xác nhận: 100, chưa DONE.
+    const percent = status === 'DONE' ? 100 : percentOf(self?.ticked ?? 0, checklistSize);
+    return { status, percent, latest_score: null, best_score: null };
   }
 
   const submitted = attempts.filter((item) => item.status === 'SUBMITTED').sort(byNewest);

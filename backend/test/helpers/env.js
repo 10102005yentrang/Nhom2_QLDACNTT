@@ -25,5 +25,8 @@ process.env.DB_NAME = TEST_DB;
 process.env.NODE_ENV = 'development';
 // Khóa riêng cho mỗi lần chạy: test không cần biết khóa thật của máy.
 process.env.SESSION_SECRET = `test-${randomBytes(32).toString('hex')}`;
+// Container đặt TRUST_PROXY=1 (compose.yaml). Test gọi thẳng backend, không qua proxy; ca nào cần
+// giá trị khác thì tự chạy server riêng.
+process.env.TRUST_PROXY = '0';
 
 module.exports = { TEST_DB, assertTestDbName, SESSION_SECRET: process.env.SESSION_SECRET };

@@ -12,7 +12,8 @@ export default defineConfig(({ mode }) => {
       host: env.DEV_HOST || '127.0.0.1',
       port: 5173,
       strictPort: true,
-      proxy: { '/api': { target: api, changeOrigin: true } },
+      // xfwd: gửi IP của trình duyệt cho backend (X-Forwarded-For) để chống dò mật khẩu.
+      proxy: { '/api': { target: api, changeOrigin: true, xfwd: true } },
     },
     test: { environment: 'jsdom' },
   }

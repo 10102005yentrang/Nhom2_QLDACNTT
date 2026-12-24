@@ -1,18 +1,23 @@
 // Công thức điểm và so khớp đáp án (BR-03; contract mục 7). PM chưa duyệt TBD-02:
 // đổi công thức thì chỉ sửa file này.
 // So sánh trong JavaScript, không dùng phép so sánh của MySQL vì nó bỏ qua dấu.
+const { normalizeText, canonicalFields } = require('../utils/text');
 
-function normalize(text) {
-  return text.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
-}
-
-// keys: mọi answer_key của câu, { accepted_value, match_rule }. Khớp một là đúng.
-function isCorrect(value, keys) {
-  if (value === null) return false;
+// given: chuỗi đã lưu trong given_value, hoặc null. codec: options_json.grading_codec, có thể
+// không có (contract v0.1). keys: mọi answer_key của câu, { accepted_value, match_rule }.
+// Khớp trọn một đáp án là đúng, không có điểm từng phần.
+function isCorrect(given, keys, codec) {
+  if (given === null) return false;
+  if (codec === 'NORMALIZED_FIELDS') {
+    // given_value giữ nguyên chữ học sinh gõ, đáp án thì đã chuẩn hóa sẵn.
+    const value = canonicalFields(JSON.parse(given));
+    return keys.some((key) => value === key.accepted_value);
+  }
+  // UNORDERED_ID_SET: given_value đã là JSON chuẩn nên so như EXACT.
   return keys.some((key) => (
     key.match_rule === 'NORMALIZED'
-      ? normalize(value) === normalize(key.accepted_value)
-      : value === key.accepted_value
+      ? normalizeText(given) === normalizeText(key.accepted_value)
+      : given === key.accepted_value
   ));
 }
 
