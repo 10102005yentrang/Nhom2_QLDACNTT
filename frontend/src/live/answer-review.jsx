@@ -1,5 +1,5 @@
 import { Check, ClipboardList, Minus, X } from 'lucide-react'
-import { describeValue, isAnswered } from './answer-value'
+import { describeValue, isAnswered, isLooseMatch } from './answer-value'
 
 const outcomes = {
   correct: ['Đúng', Check],
@@ -16,7 +16,7 @@ export function AnswerReview({ results, questions }) {
   const typed = questions.some(({ input }) => input.type === 'TEXT' || input.type === 'MULTI_FIELD')
   return <section className="result-answer-review" aria-labelledby="result-review-title">
     <div className="review-heading"><ClipboardList size={22} aria-hidden="true" /><h2 id="result-review-title">Xem lại câu trả lời</h2></div>
-    {typed && <p className="exercise-hint">Đáp án bên dưới hiện bằng chữ thường. Khi viết, em nhớ viết hoa tên riêng và đầu câu nhé. Máy chấm không phân biệt chữ hoa, chữ thường.</p>}
+    {typed && <p className="exercise-hint">Máy chấm không phân biệt chữ hoa, chữ thường. Khi viết, em nhớ viết hoa tên riêng và đầu câu nhé.</p>}
     <ol className="review-list">{results.map((result, index) => {
       const question = questionById.get(result.question_id)
       const answered = question ? isAnswered(question, result.value) : result.value !== null
@@ -31,6 +31,7 @@ export function AnswerReview({ results, questions }) {
           <div><dt>Em trả lời</dt><dd lang={given.length ? 'en' : 'vi'}>{given.length ? <Lines lines={given} /> : 'Chưa trả lời'}</dd></div>
           <div><dt>Đáp án đúng</dt><dd lang="en"><Lines lines={describeValue(question, result.correct_value)} /></dd></div>
         </dl>
+        {result.is_correct && isLooseMatch(question, result) && <p className="exercise-hint">Câu này được tính đúng. Em xem cách viết trong đáp án nhé.</p>}
       </li>
     })}</ol>
   </section>

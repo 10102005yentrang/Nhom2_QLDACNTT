@@ -20,7 +20,9 @@ function Lines({ lines }) {
 }
 
 function ItemList({ items }) {
-  return <ul className="live-list" lang="en">{items.map((item, index) => <li key={index}>{itemText(item)}</li>)}</ul>
+  // Mục đã có số sẵn ("1. ...") thì không thêm dấu chấm đầu dòng.
+  const numbered = items.every(item => /^\d+\.\s/.test(itemText(item)))
+  return <ul className={`live-list${numbered ? ' live-list--numbered' : ''}`} lang="en">{items.map((item, index) => <li key={index}>{itemText(item)}</li>)}</ul>
 }
 
 function Block({ block, mediaById }) {

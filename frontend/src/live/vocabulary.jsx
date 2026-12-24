@@ -10,9 +10,11 @@ import { useApi } from './use-api'
 const MAX_RESULTS = 100 // giới hạn của máy chủ khi tìm trong mọi Unit
 const STEP = 30 // số từ hiện thêm mỗi lần; máy chủ đã tìm trên toàn bộ danh sách
 
-const wordTypes = { n: 'danh từ', v: 'động từ', adj: 'tính từ', adv: 'trạng từ', prep: 'giới từ', pron: 'đại từ', conj: 'liên từ', excl: 'thán từ', deter: 'từ hạn định',
-  'modal verb': 'động từ khuyết thiếu', 'short form': 'dạng viết tắt' }
-const wordTypeName = code => code.split(/[,/]/).map(part => wordTypes[part.trim().replace(/\.$/, '')] ?? part.trim()).join(', ')
+const wordTypes = { n: 'danh từ', v: 'động từ', adj: 'tính từ', adv: 'trạng từ', prep: 'giới từ', pron: 'đại từ', conj: 'liên từ', excl: 'thán từ', deter: 'từ hạn định', det: 'từ hạn định', pronoun: 'đại từ',
+  'modal verb': 'động từ khuyết thiếu', 'aux v': 'trợ động từ', pv: 'cụm động từ', vp: 'cụm động từ', 'short form': 'dạng viết tắt',
+  'poss adj': 'tính từ sở hữu', 'poss det': 'tính từ sở hữu', 'obj pron': 'đại từ tân ngữ', 'ref pron': 'đại từ phản thân', 'excl adv': 'thán từ, trạng từ',
+  'n (plural)': 'danh từ số nhiều', V2: 'dạng quá khứ', V3: 'dạng phân từ' }
+export const wordTypeName = code => code.split(/[,/]/).map(part => wordTypes[part.trim().replace(/\.$/, '')] ?? part.trim()).join(', ')
 
 export function LiveVocabulary() {
   const units = useApi('/api/units')

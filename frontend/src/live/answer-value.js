@@ -37,3 +37,12 @@ export function describeValue(question, value) {
   }
   return [choice(value)]
 }
+
+// Câu gõ chữ được tính đúng dù viết khác đáp án: thừa dấu chấm, thừa mạo từ...
+const plain = text => straighten(text).normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+export function isLooseMatch(question, { value, correct_value: key }) {
+  const type = question?.input.type
+  if (type === 'TEXT') return typeof value === 'string' && typeof key === 'string' && plain(value) !== plain(key)
+  if (type === 'MULTI_FIELD') return question.input.fields.some(({ id }) => value?.[id] && key?.[id] && plain(value[id]) !== plain(key[id]))
+  return false
+}

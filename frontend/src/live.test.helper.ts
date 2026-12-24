@@ -160,7 +160,7 @@ export function liveServer({ signedIn = true, change }: { signedIn?: boolean, ch
   }
   const showUnit = ({ published: _, ...unit }: Json) => ({ ...unit, access: access(state.units.find(item => item.unit_id === unit.unit_id)), progress: unitProgress(unit) })
   const showLesson = (lesson: Json) => ({ ...lesson, progress: lesson.progress ?? meter(activitiesOf([lesson.lesson_id])) })
-  const summary = ({ lesson_id: _, content: _c, audio: _a, media: _m, questions: _q, checklist: _k, ...rest }: Json) => rest
+  const summary = ({ lesson_id: _, content: _c, audio: _a, media: _m, questions: _q, checklist: _k, samples: _s, ...rest }: Json) => rest
   const statusOf = ({ status, percent, latest_score, best_score }: Json) => ({ status, percent, latest_score, best_score })
   const guard = (unitId: number) => {
     const unit = state.units.find(item => item.unit_id === unitId)
@@ -182,7 +182,7 @@ export function liveServer({ signedIn = true, change }: { signedIn?: boolean, ch
     const saved = state.self[item.activity_id]
     if (!saved) return null
     return { ...saved, status: item.status === 'DONE' ? 'DONE' : 'DRAFT', word_count: (saved.text_answer ?? '').split(/\s+/).filter(Boolean).length,
-      post_submit: saved.confirmed ? { sample: null, checklist: item.checklist } : null }
+      post_submit: saved.confirmed ? { sample: item.samples ?? null, checklist: item.checklist } : null }
   }
   // Ghi trạng thái mới của một hoạt động, trả phần tiến độ chung của API 11, 15, 16.
   function finish(item: Json, change: Json) {
@@ -250,7 +250,7 @@ export function liveServer({ signedIn = true, change }: { signedIn?: boolean, ch
     ['GET', /^\/api\/activities\/(\d+)$/, id => {
       const item = state.activities.find(entry => entry.activity_id === id)
       if (!item) return fail(404, 'ACTIVITY_NOT_FOUND', 'Không tìm thấy hoạt động')
-      const { checklist: _, ...shown } = item
+      const { checklist: _, samples: _s, ...shown } = item
       const draft = state.attempts.find(attempt => attempt.activity_id === id && !attempt.submitted_at)
       return guard(unitOf(item)) ?? ok({ ...shown, questions: item.questions.map(({ key: _k, ...rest }: Json) => rest),
         draft: draft ? { attempt_id: draft.attempt_id, answers: showDraft(draft).answers } : null, self_assessment: item.grading_mode === 'SELF' ? showSelf(item) : null })

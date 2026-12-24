@@ -167,14 +167,14 @@ function ActivityPanel({ summary, onOutcome, onProgress, nextLink, milestone }) 
   const activity = { ...request.data, status: summary.status, latest_score: summary.latest_score, best_score: summary.best_score }
   const { content, audio, media, questions } = activity
   const placed = new Set([...mediaIdsOf(content.blocks), ...questions.map(question => question.media_id)])
-  const loose = media.filter(item => item.media_type === 'IMAGE' && !placed.has(item.media_id))
+  const loose = media.filter(item => !placed.has(item.media_id) && item.media_id !== audio?.media_id)
   const Body = { AUTO: AutoActivity, SELF: SelfActivity }[activity.grading_mode] ?? ReadActivity
   return <>
     <div className="activity-content">
       {content.self_study_note && <aside className="learning-prompt live-study-note"><Lightbulb size={20} aria-hidden="true" />
         <div><strong>Gợi ý khi em tự học</strong><p>{content.self_study_note}</p></div></aside>}
       <LiveAudio audio={audio} />
-      {loose.map(item => <LiveImage key={item.media_id} media={item} />)}
+      {loose.map(item => item.media_type === 'AUDIO' ? <LiveAudio key={item.media_id} audio={item} /> : <LiveImage key={item.media_id} media={item} />)}
       <Blocks blocks={content.blocks} media={media} />
     </div>
     <Body activity={activity} onOutcome={onOutcome} onProgress={onProgress} nextLink={nextLink} milestone={milestone} />

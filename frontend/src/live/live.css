@@ -18,6 +18,8 @@
 .dialogue-lines.live-dialogue li { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .live-speaker { color: var(--primary-dark); font-size: 14px; font-weight: 800; }
 .live-list { display: grid; gap: 5px; padding-left: 20px; list-style: disc; }
+.live-page .live-list--numbered { padding-left: 4px; list-style: none; }
+.live-page .lesson-note > svg { flex: none; }
 .live-word-bank { padding: 10px 12px; border: 1px dashed #a9c4ee; border-radius: 10px; }
 .live-word-bank ul { display: flex; flex-wrap: wrap; gap: 6px; }
 .live-word-bank li { padding: 4px 10px; border-radius: 7px; background: var(--soft-blue); color: #294872; font-weight: 700; }
@@ -34,7 +36,8 @@
 .live-study-note { border: 1px solid #cfe0fb; }
 .live-study-note svg { flex: none; }
 .live-audio audio { width: 100%; max-width: 480px; height: 48px; }
-.live-image img { max-width: 100%; max-height: 360px; border-radius: 10px; }
+.live-image img { max-width: 100%; max-height: 480px; border-radius: 10px; }
+.live-question .live-image img, .live-board .live-image img { min-width: min(160px, 100%); max-height: 300px; }
 .live-image figcaption { margin-top: 5px; color: var(--muted); font-size: 14px; }
 .live-image-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); }
 .live-unavailable { display: flex; gap: 7px; margin-top: 10px; color: var(--muted); font-size: 14px; }
@@ -53,8 +56,11 @@
 .live-questions > li, .live-board li { min-width: 0; scroll-margin-top: 90px; }
 .live-question { min-width: 0; margin: 0; }
 .live-question .question-prompt { margin-top: 4px; font-size: 16px; }
+.live-question .question-prompt, .result-answer-review .question-prompt { white-space: pre-line; }
 .live-choices--compact { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .live-blank-line { line-height: 2.9; }
+.live-blank-mark { white-space: nowrap; }
+.live-blank-mark input { max-width: calc(100% - 1.5em); }
 .live-blank-line input, .live-fields input { min-width: 0; width: min(100%, 9em); padding: 6px 9px; border: 1px solid #9db8e2; border-radius: 8px; background: var(--background); color: var(--text); font-size: 16px; font-weight: 600; }
 .live-blank-line input { margin-inline: 5px; vertical-align: middle; line-height: 1.4; }
 .live-fields { display: grid; gap: 8px; margin-top: 8px; }
@@ -67,6 +73,7 @@
 .live-board ol { display: grid; gap: 8px; margin-top: 8px; }
 .live-board-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 9px; width: 100%; min-height: 48px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); text-align: left; }
 .live-board-item[aria-expanded='true'] { border-color: #8bb5ff; background: #f3f8ff; }
+.live-board-item > strong { white-space: pre-line; }
 .live-board-item > svg { color: var(--primary-dark); }
 .live-board-item[aria-expanded='true'] > svg { rotate: 180deg; }
 .live-board-answer { padding: 3px 9px; border-radius: 7px; background: #dfeaff; color: #1d4ed8; font-weight: 700; }
@@ -135,3 +142,9 @@
   .live-page .progress-lesson-row > .activity-step-meter { grid-area: 2 / 1 / auto / -1; }
   .live-actions .button { flex: 1 1 auto; }
 }
+
+.live-samples { margin: 1rem 0; padding: 1rem; border-radius: 12px; background: #f0f7f2; }
+.live-samples h4 { margin: 0 0 .25rem; font-weight: 700; }
+.live-samples dl { margin: .75rem 0 0; display: grid; gap: .75rem; }
+.live-samples dt { font-weight: 600; white-space: pre-line; overflow-wrap: anywhere; }
+.live-samples dd { margin: .15rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }

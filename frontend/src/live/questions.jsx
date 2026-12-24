@@ -4,22 +4,24 @@ import { AnswerOption } from '../exercise-question'
 import { sameValue } from './answer-value'
 import { LiveImage } from './media'
 
-// Các câu của một bài tự chấm. Nối và phân loại là nhiều câu chung một bộ lựa chọn nên vẽ gộp;
+const boardTypes = ['MATCHING', 'CLASSIFICATION', 'LABEL_PICTURE']
+
+// Các câu của một bài tự chấm. Nối, phân loại và ghi nhãn hình là nhiều câu chung một bộ lựa chọn nên vẽ gộp;
 // còn lại vẽ theo input.type, nên activity_type lạ vẫn làm được.
 export function QuestionList({ activity, answers, onChange, disabled }) {
   const { questions, activity_type: type, media } = activity
   const shared = questions.length > 1 && questions.every(question => question.input.type === 'SINGLE_CHOICE'
     && sameValue(question.input.choices, questions[0].input.choices))
-  if (shared && (type === 'MATCHING' || type === 'CLASSIFICATION')) {
-    return <AssignmentBoard questions={questions} answers={answers} onChange={onChange} disabled={disabled} matching={type === 'MATCHING'} media={media} />
+  if (shared && boardTypes.includes(type)) {
+    return <AssignmentBoard questions={questions} answers={answers} onChange={onChange} disabled={disabled} matching={type !== 'CLASSIFICATION'} media={media} />
   }
   const typed = questions.some(({ input }) => input.type === 'TEXT' || input.type === 'MULTI_FIELD')
   return <>
-    {typed && <p className="exercise-hint">Em không cần gõ dấu chấm ở cuối câu trả lời. Thừa dấu chấm thì máy tính là chưa đúng.</p>}
+    {typed && <p className="exercise-hint">Em không cần gõ dấu chấm ở cuối. Máy bỏ qua chữ hoa, dấu chấm và a/an/the gõ thừa, nhưng sai chính tả thì chưa đúng.</p>}
     <ol className="live-questions">{questions.map((question, index) =>
     <li key={question.question_id} id={`cau-${question.question_id}`} tabIndex={-1}>
       <Question question={question} number={index + 1} value={answers[question.question_id] ?? null} disabled={disabled}
-        compact={shared && questions[0].input.choices.length <= 3} media={media} onChange={value => onChange(question.question_id, value)} />
+        compact={shared && questions[0].input.choices.length <= 3 && questions[0].input.choices.every(choice => choice.label.length <= 16)} media={media} onChange={value => onChange(question.question_id, value)} />
     </li>)}</ol>
   </>
 }
@@ -65,17 +67,31 @@ function BlankQuestion({ question, number, value, disabled, promptId, onChange }
   const inline = pieces.length - 1 === fields.length
   const textOf = field => (single ? value : value?.[field.id]) ?? ''
   const change = (field, text) => onChange(single ? text : current => ({ ...current, [field.id]: text }))
-  const box = field => <input type="text" lang="en" value={textOf(field)} disabled={disabled} maxLength={1000}
+  // Câu trả lời dài hơn ô thì ô rộng theo chữ, tối đa bằng dòng.
+  const widthOf = text => text.length > 12 ? { width: `min(100%, ${Math.ceil(text.length * .62) + 2}em)` } : undefined
+  // Ô đứng một mình trên dòng (viết cả câu) thì rộng gần hết dòng.
+  const alone = index => {
+    const before = pieces[index].split('\n').pop().trim()
+    return question.prompt.includes('\n') && before.length <= 2 && pieces[index + 1].split('\n')[0].trim().length <= 1
+  }
+  const styleOf = (field, index) => !inline ? undefined : alone(index) ? { width: 'calc(100% - 3.2em)' } : widthOf(textOf(field))
+  const box = (field, index) => <input type="text" lang="en" value={textOf(field)} disabled={disabled} maxLength={1000}
     onChange={event => change(field, event.target.value)} aria-label={['Câu', number, field.label && `ô ${field.label}`].filter(Boolean).join(' ')}
-    aria-describedby={promptId} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} />
+    aria-describedby={promptId} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} style={styleOf(field, index)} />
 
   if (inline) return <p className="question-prompt live-blank-line" id={promptId} lang="en">
-    {pieces.map((piece, index) => <span key={index}>{piece}{index < fields.length && box(fields[index])}</span>)}
+    {pieces.map((piece, index) => {
+      // Dấu câu ngay sau ô đi cùng ô, không rơi một mình xuống dòng dưới.
+      const [mark] = index > 0 ? /^[.,?!]*/.exec(piece) : ['']
+      const [nextMark] = index < fields.length ? /^[.,?!]*/.exec(pieces[index + 1]) : ['']
+      return <span key={index}>{piece.slice(mark.length)}{index < fields.length && (nextMark
+        ? <span className="live-blank-mark">{box(fields[index], index)}{nextMark}</span> : box(fields[index], index))}</span>
+    })}
   </p>
   return <>
     <p className="question-prompt" id={promptId} lang="en">{question.prompt}</p>
     <div className="live-fields">{fields.map((field, index) => <div key={field.id ?? index}>
-      {field.label && <span lang="en" aria-hidden="true">{field.label}</span>}{box(field)}
+      {field.label && <span lang="en" aria-hidden="true">{field.label}</span>}{box(field, index)}
     </div>)}</div>
   </>
 }
