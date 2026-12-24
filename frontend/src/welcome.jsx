@@ -93,6 +93,8 @@ export function Landing() {
   const { session } = useDemoSession()
   const [expanded, setExpanded] = useState(false)
   const start = session ? dashboardPath : registerPath
+  // Quay lại từ trang khác thì tab còn giữ tiêu đề của trang đó.
+  useEffect(() => { document.title = 'English 6 – Learn & Grow' }, [])
   return <>
     <section className="public-hero" aria-labelledby="landing-title">
       <div className="public-wrap public-hero-grid">

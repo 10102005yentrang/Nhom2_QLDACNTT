@@ -19,7 +19,7 @@ export function LiveFrame({ Shell }) {
         <Avatar /><span><strong>{session.name}</strong><small>Học sinh lớp 6</small></span>
         <ChevronDown size={15} className="profile-chevron" aria-hidden="true" />
       </Link>}
-      notice={switched && <div className="page-notice"><Alert type="error">Máy này vừa đăng nhập tài khoản khác. Trang đã chuyển sang tài khoản của <strong>{session.name}</strong>. Không phải em thì em đăng xuất nhé.
+      notice={switched && <div className="page-notice"><Alert type="error"><span>Máy này vừa đăng nhập tài khoản khác. Trang đã chuyển sang tài khoản của <strong>{session.name}</strong>. Không phải em thì em đăng xuất nhé.</span>
         <button type="button" className="icon-button" aria-label="Đóng thông báo" onClick={closeSwitchedNotice}><X size={18} aria-hidden="true" /></button></Alert></div>} />
   </CrumbContext>
 }

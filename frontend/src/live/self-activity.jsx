@@ -113,7 +113,8 @@ export function ReadActivity({ activity, onOutcome, nextLink, milestone }) {
   // Nút vừa bấm biến mất: đưa tiêu điểm sang nút thay nó, để dùng bàn phím không phải đi lại từ đầu.
   const next = useRef(null)
   const [confirmed, setConfirmed] = useState(false)
-  useEffect(() => { if (confirmed && done) next.current?.focus() }, [confirmed, done])
+  // Có lời báo xong Unit thì lời báo đó nhận tiêu điểm.
+  useEffect(() => { if (confirmed && done && !milestone) next.current?.focus() }, [confirmed, done])
   async function confirm() {
     setBusy(true)
     setFailure('')

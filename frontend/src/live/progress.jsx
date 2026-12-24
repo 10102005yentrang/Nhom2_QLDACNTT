@@ -40,7 +40,7 @@ function UnitRow({ unit, units, current }) {
     <div className="live-progress-row">
       <div className="progress-unit-name"><span className="eyebrow">{unitName(unit).toUpperCase()}</span><h3 lang="en">{unit.title}</h3></div>
       <StatusBadge status={status === 'ready' ? 'open' : status} />
-      {status === 'upcoming' ? <p>{comingSoon}</p> : <div className="activity-step-meter"><div><span>{progress.done_activities}/{progress.total_activities} hoạt động bắt buộc</span><strong>{formatPercent(progress.percent)}</strong></div>
+      {status === 'upcoming' ? <p>{comingSoon}</p> : progress.total_activities === 0 ? <p>Chưa có bài để làm</p> : <div className="activity-step-meter"><div><span>{progress.done_activities}/{progress.total_activities} hoạt động bắt buộc</span><strong>{formatPercent(progress.percent)}</strong></div>
         <ProgressBar value={progress.percent} label={`Tiến độ ${unitName(unit)}`} color={status === 'done' ? 'green' : 'blue'} /></div>}
       {status === 'locked' && <p>{lockReason(unit, units)}</p>}
       {unit.access === 'OPEN' && <Button variant="secondary" to={unitPath(unit.unit_id)}>Vào {unitName(unit)} <ArrowRight size={15} aria-hidden="true" /></Button>}

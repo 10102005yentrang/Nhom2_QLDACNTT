@@ -1,6 +1,6 @@
 // Sửa sau lượt thử đầu bằng trình duyệt: C2, C3, C5, C6, C8–C12 trong quyết định của nhóm.
 import { describe, expect, it } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { button, fail, h1, huy, ids, lessonUrl, livePage, liveServer, openActivity, openPage, pageText, press, skip, type, until, wait } from './live.test.helper'
 
 livePage()
@@ -16,12 +16,15 @@ describe('nhãn tài khoản mẫu (C5)', () => {
 
   it.each([
     '/hoc', '/chuong-trinh', '/chuong-trinh/1', '/chuong-trinh/on-tap/1', '/tien-do', '/lich-su', '/tu-vung', '/tai-khoan',
-  ])('%s: thấy đang dùng tài khoản mẫu, bài không được lưu, và đường sang đăng ký', async path => {
+  ])('%s: thấy đang dùng tài khoản mẫu, tiến độ chỉ ở trình duyệt này, và đường sang đăng ký', async path => {
     asSample()
     liveServer({ signedIn: false })
     await openPage(path)
     await h1(/./)
     expect(label(), 'nhãn tài khoản mẫu').toBeTruthy()
+    // Cùng một ý với trang Tài khoản mẫu: tiến độ có lưu, nhưng chỉ ở trình duyệt này.
+    expect(screen.getByText('Em đang dùng tài khoản mẫu. Tiến độ chỉ lưu ở trình duyệt này, không lưu vào tài khoản thật.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/bài làm không được lưu/)
     expect(label()!.closest('[hidden], [aria-hidden=true]')).toBeNull()
     expect(screen.getAllByRole('link', { name: /đăng ký/i }).some(item => item.getAttribute('href') === '/dang-ky')).toBe(true)
   })
@@ -313,6 +316,172 @@ describe('phản hồi ngay và giữ tiêu điểm (C11)', () => {
     fireEvent.click(screen.getAllByText('Tiến độ từng bài học')[0])
     await screen.findByText('Evening Rain', {}, wait)
     expect(pageText()).not.toMatch(/0\/0 bắt buộc/)
+  })
+})
+
+describe('xong Unit bằng bài không chấm máy', () => {
+  // Chỉ còn hoạt động cuối cùng của Unit là chưa xong.
+  const lastOne = (id: number, more = false) => liveServer({ change: data => {
+    if (!more) data.units = data.units.filter((item: any) => item.unit_id === ids.unit)
+    const lessons = [ids.lesson, ids.lessonTwo]
+    data.activities = data.activities.filter((item: any) => !lessons.includes(item.lesson_id) || item.lesson_id === ids.lesson || item.activity_id <= id)
+    if (id === ids.reading) data.activities = data.activities.filter((item: any) => item.activity_id !== ids.writing)
+    for (const item of data.activities) if (lessons.includes(item.lesson_id)) Object.assign(item, item.activity_id === id ? { required: true } : { status: 'DONE', percent: 100 })
+  } })
+  const open = async (id: number, title: string) => {
+    await openPage(lessonUrl(ids.lessonTwo, id))
+    await screen.findByRole('heading', { name: title }, wait)
+  }
+  const notice = () => screen.findByRole('heading', { name: 'Em đã hoàn thành Unit 1!' }, wait)
+  const links = (name: string) => main().getAllByRole('link', { name })
+  const tick = (name: RegExp) => fireEvent.click(screen.getByRole('checkbox', { name }))
+
+  it('bài tự đánh dấu: tiêu điểm tới lời báo, chỉ một nút "Về Unit 1"', async () => {
+    lastOne(ids.speaking)
+    await open(ids.speaking, 'Talk about the wind.')
+    press('Em đã làm')
+    await screen.findByRole('checkbox', { name: /nói thành tiếng/ }, wait)
+    expect(pageText()).not.toContain('Em đã hoàn thành Unit 1!')
+    tick(/nói thành tiếng/)
+    const heading = await notice()
+    await until(() => expect(document.activeElement).toBe(heading))
+    expect(links('Về Unit 1')).toHaveLength(1)
+    expect(links('Về Unit 1')[0].getAttribute('href')).toBe(`/chuong-trinh/${ids.unit}`)
+    expect(main().getByRole('link', { name: 'Hoạt động trước' })).toBeTruthy()
+  })
+
+  it('bài viết: cuộn tới lời báo một lần, đánh dấu lại không giật tiêu điểm về đó', async () => {
+    const scrolled: Element[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function () { scrolled.push(this) }
+    try {
+      lastOne(ids.writing)
+      await open(ids.writing, 'Write about your kite.')
+      type(await screen.findByRole('textbox', {}, wait), 'My kite is red.')
+      press('Nộp bài viết')
+      await screen.findByRole('checkbox', { name: /viết đủ câu/ }, wait)
+      tick(/viết đủ câu/)
+      tick(/đọc lại bài/)
+      const heading = await notice()
+      await until(() => expect(document.activeElement).toBe(heading))
+      const seen = () => scrolled.filter(item => item.contains(heading)).length
+      expect(seen()).toBe(1)
+      for (let time = 0; time < 2; time++) {
+        const box = screen.getByRole('checkbox', { name: /đọc lại bài/ })
+        box.focus()
+        fireEvent.click(box)
+        await skip(2000)
+        expect(document.activeElement).toBe(box)
+      }
+      expect(seen()).toBe(1)
+    } finally { Element.prototype.scrollIntoView = original }
+  })
+
+  it('bài chỉ đọc: tiêu điểm cũng tới lời báo, chỉ một nút "Về Unit 1"', async () => {
+    lastOne(ids.reading)
+    await open(ids.reading, 'Listen and read.')
+    press('Em đã học xong')
+    const heading = await notice()
+    await until(() => expect(document.activeElement).toBe(heading))
+    expect(links('Về Unit 1')).toHaveLength(1)
+  })
+
+  it('mở được Unit sau: lời báo nói Unit nào, chỉ một nút "Vào Unit 2"', async () => {
+    lastOne(ids.speaking, true)
+    await open(ids.speaking, 'Talk about the wind.')
+    press('Em đã làm')
+    await screen.findByRole('checkbox', { name: /nói thành tiếng/ }, wait)
+    tick(/nói thành tiếng/)
+    await notice()
+    await screen.findByText(/Unit 2 vừa được mở/, {}, wait)
+    expect(links('Vào Unit 2')).toHaveLength(1)
+  })
+
+  it('mở lại sau khi đã xong: không báo lại, vẫn chỉ một nút "Về Unit 1"', async () => {
+    const server = lastOne(ids.speaking)
+    Object.assign(server.state.activities.find(item => item.activity_id === ids.speaking), { status: 'DONE', percent: 100 })
+    server.state.self[ids.speaking] = { text_answer: null, checklist: ['N1'], confirmed: true }
+    await open(ids.speaking, 'Talk about the wind.')
+    await screen.findByRole('checkbox', { name: /nói thành tiếng/ }, wait)
+    expect(links('Về Unit 1')).toHaveLength(1)
+    expect(pageText()).not.toContain('Em đã hoàn thành Unit 1!')
+  })
+})
+
+describe('Unit chưa có bài bắt buộc', () => {
+  it('trang Tiến độ ghi "Chưa có bài để làm", không ghi 0/0 hay 0%; Unit có bài thì vẫn đủ số', async () => {
+    liveServer({ change: data => { for (const item of data.activities) if (item.lesson_id === ids.lesson) Object.assign(item, { status: 'DONE', percent: 100 })
+      Object.assign(data.units.find((item: any) => item.unit_id === ids.review)!, { access: 'OPEN' }) } })
+    await openPage('/tien-do')
+    await h1('Tiến độ học tập')
+    const row = (name: string) => screen.getByRole('heading', { name }).closest('.live-progress-row') as HTMLElement
+    expect(row('Look Back One').textContent).toContain('Chưa có bài để làm')
+    expect(row('Look Back One').textContent).not.toMatch(/0\/0|0%/)
+    expect(within(row('Look Back One')).queryByRole('progressbar')).toBeNull()
+    expect(row('Sunny Kites').textContent).toMatch(/6\/6 hoạt động bắt buộc/)
+    expect(row('Paper Boats').textContent).toMatch(/0\/1 hoạt động bắt buộc/)
+  })
+})
+
+describe('tiêu đề tab', () => {
+  it('Back về trang giới thiệu sau khi đăng xuất: không còn tiêu đề trang Tài khoản', async () => {
+    liveServer({ signedIn: false })
+    await openPage('/')
+    await h1(/./)
+    await act(async () => { history.pushState({}, '', '/dang-nhap'); dispatchEvent(new PopStateEvent('popstate')) })
+    await h1('Đăng nhập')
+    expect(document.title).toBe('Đăng nhập – English 6')
+    document.title = 'Tài khoản – English 6'
+    await act(async () => { history.back(); await new Promise(done => addEventListener('popstate', done, { once: true })) })
+    await until(() => expect(location.pathname).toBe('/'))
+    await until(() => expect(document.title).toBe('English 6 – Learn & Grow'))
+  })
+})
+
+describe('nhãn trong danh sách hoạt động', () => {
+  const item = (name: RegExp) => within(main().getByRole('complementary')).getByRole('link', { name }).textContent
+
+  it('trả lời đủ mà chưa nộp thì ghi "Đang làm · chưa nộp", không ghi 100%', async () => {
+    const server = liveServer()
+    server.draft(ids.quiz, { 1: 'TRUE', 2: 'FALSE' })
+    server.draft(ids.matching, { 11: 'C1' })
+    await openPage(lessonUrl(ids.lesson, ids.sorting))
+    await screen.findByRole('button', { name: /mango/ }, wait)
+    expect(item(/Read about/)).toContain('Đang làm · chưa nộp')
+    expect(item(/Read about/)).not.toContain('100')
+    expect(item(/Match the animals/)).toContain('Đang làm · 33%')
+    expect(item(/Fill in/)).toContain('Chưa làm')
+  })
+
+  it('đổi theo lúc làm: một phần, đủ nhưng chưa nộp, rồi đã xong', async () => {
+    liveServer()
+    await openActivity(ids.typing, 'Fill in the gaps.')
+    type(await screen.findByRole('textbox', { name: 'Câu 1' }, wait), 'is')
+    await skip(1500)
+    await until(() => expect(item(/Fill in/)).toContain('Đang làm · 50%'))
+    type(screen.getByRole('textbox', { name: 'Câu 2' }), "don't")
+    await skip(1500)
+    await until(() => expect(item(/Fill in/)).toContain('Đang làm · chưa nộp'))
+    press('Nộp bài')
+    await result()
+    expect(item(/Fill in/)).toContain('Đã xong')
+  })
+})
+
+describe('bài tự đánh dấu trong danh sách', () => {
+  it('đã nộp mà chưa đánh dấu đủ thì chỉ ghi "Đang làm", không ghi phần trăm', async () => {
+    liveServer()
+    await openActivity(ids.writing, 'Write about your kite.')
+    const label = () => within(main().getByRole('complementary')).getByRole('link', { name: /Write about/ }).querySelector('small')!.textContent
+    type(await screen.findByRole('textbox', {}, wait), 'My kite is red.')
+    press('Nộp bài viết')
+    await screen.findByRole('checkbox', { name: /viết đủ câu/ }, wait)
+    await until(() => expect(label()).toBe('Đang làm'))
+    fireEvent.click(screen.getByRole('checkbox', { name: /viết đủ câu/ }))
+    await skip(2000)
+    expect(label()).toBe('Đang làm')
+    fireEvent.click(screen.getByRole('checkbox', { name: /đọc lại bài/ }))
+    await until(() => expect(label()).toBe('Đã xong'))
   })
 })
 

@@ -49,7 +49,7 @@
 .progress-lesson-detail[open] > summary svg, .progress-activity-detail[open] > summary svg { rotate: 0deg; }
 .progress-lessons { padding: 0 9px 6px; }
 .progress-lesson { border-top: 1px solid var(--line); }
-.progress-lesson-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 32%) 82px; align-items: center; gap: 8px; padding: 6px 2px; }
+.progress-lesson-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 32%) 108px; align-items: center; gap: 8px; padding: 6px 2px; }
 .progress-lesson-name { display: grid; gap: 2px; color: var(--text); font-size: 14px; font-weight: 750; }
 .progress-lesson-name small { color: var(--primary-dark); font-size: 14px; }
 .progress-lesson-name a:hover, .progress-activities a:hover { text-decoration: underline; text-underline-offset: 3px; color: var(--primary-dark); }
@@ -3176,9 +3176,10 @@ input:not([type='checkbox'], [type='radio'], [type='range']),
 /* Dải báo dưới đầu trang: đang dùng tài khoản mẫu, hoặc máy vừa đổi tài khoản. */
 .sample-banner { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 var(--page-gutter); border-bottom: 1px solid #f3dcae; background: #fff7e3; color: #6f4406; font-size: 14px; font-weight: 600; line-height: 1.35; }
 .sample-banner svg { flex: none; }
-.sample-banner a { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary-dark); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.sample-banner a { display: inline-flex; flex: none; white-space: nowrap; align-items: center; min-height: 44px; color: var(--primary-dark); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .page-notice { max-width: 1376px; margin: 0 auto; padding: 14px var(--page-gutter) 0; }
-.page-notice .alert > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.page-notice .alert { align-items: center; }
+.page-notice .alert > div { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 
 /* Điện thoại 360 px: đầu trang công khai và nhãn trên ảnh bìa không được tràn ngang. */
 @media (max-width: 400px) {

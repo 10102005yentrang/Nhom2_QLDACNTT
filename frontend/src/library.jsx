@@ -226,7 +226,7 @@ export function Account() {
       <ChangePassword />
       <div className="account-device-data">
         <ActivityCard icon={Shield} title="Dữ liệu trên thiết bị" tone="green">
-          <p className="card-copy">Tiến độ, lịch sử làm bài và từ vựng đã lưu chỉ được giữ trên trình duyệt này.</p>
+          <p className="card-copy">Tiến độ, lịch sử làm bài và từ vựng của tài khoản mẫu chỉ lưu ở trình duyệt này, không lưu vào tài khoản thật.</p>
           {message === 'cleared' && <Alert>Đã xóa dữ liệu học tập.</Alert>}
           <Button variant="secondary" className="reset-button" onClick={() => setConfirm(true)}>Xóa dữ liệu học tập</Button>
         </ActivityCard>

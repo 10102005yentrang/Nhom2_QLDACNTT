@@ -145,7 +145,7 @@ function SampleActions() {
 function SampleFrame() {
   const { pathname } = useLocation()
   return <Shell breadcrumb={<SampleBreadcrumb />} actions={<SampleActions key={pathname} />}
-    notice={<p className="sample-banner"><FlaskConical size={16} aria-hidden="true" /> <span>Em đang dùng tài khoản mẫu, bài làm không được lưu.</span> <Link to={registerPath}>Đăng ký</Link></p>} />
+    notice={<p className="sample-banner"><FlaskConical size={16} aria-hidden="true" /> <span>Em đang dùng tài khoản mẫu. Tiến độ chỉ lưu ở trình duyệt này, không lưu vào tài khoản thật.</span> <Link to={registerPath}>Đăng ký</Link></p>} />
 }
 
 function Shell({ breadcrumb, actions, notice }) {
