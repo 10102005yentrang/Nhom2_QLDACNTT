@@ -1,0 +1,22 @@
+# Local try-out of content that is not approved yet. NEVER use it for a public deployment.
+# Use together with compose.yaml, after scripts/create-trial-db.sh:
+#   docker compose -f compose.yaml -f compose.trial.yaml up -d --wait
+# A plain `docker compose up -d --wait` switches the backend back to english6.
+services:
+  backend:
+    environment:
+      DB_NAME: english6_trial
+      # Student ids differ between the two databases, so their login cookies must not be shared.
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (see .env.example)}-trial
+  content-import:
+    profiles: [tools]
+    build: ./backend/db/content_import
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: english6_trial
+      DB_USER: ${MYSQL_USER:?Set MYSQL_USER in .env}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      TZ: UTC
+    volumes:
+      - ./backend/db/content_import:/import:ro

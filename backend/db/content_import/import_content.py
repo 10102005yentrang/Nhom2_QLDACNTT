@@ -1,6 +1,8 @@
-"""Offline compile + fixture-only transactional import. Never imports real staged content."""
+"""Offline compile + fixture-only transactional import. This command never imports real staged content;
+see trial_import.py for the marked trial database."""
 import argparse, copy, hashlib, json, os, re, sys, unicodedata
 from collections import Counter, defaultdict
+from decimal import Decimal
 from pathlib import Path
 from resource_review import validate_links, ready_media
 from jsonschema import Draft202012Validator
@@ -86,7 +88,7 @@ def compile_pair(c,p,review=None,media_root=None):
         require(all(old['accepted_value']!=value for old in grouped[q['code']]),'duplicate canonical answer');grouped[q['code']].append(row);enabled+=1
     require(set(grouped)==set(questions),'missing enabled key')
     for q,keys in grouped.items():require(sum(k['is_primary'] for k in keys)==1,'wrong primary count')
-    self_codes=set(); required_blocked=[];activity_rows=[]
+    self_codes=set(); required_blocked={};activity_rows=[]
     for ac,a in acts.items():
         data=copy.deepcopy(a);meta=amap[ac];mode=a['grading_mode'];cj=data['content_json'];items=cj.get('self_items',[])
         for i in items:code(i['code']);require(i['code'] not in self_codes and i['code'] not in questions,'duplicate self item');self_codes.add(i['code'])
@@ -96,7 +98,7 @@ def compile_pair(c,p,review=None,media_root=None):
         refs=links[ac]
         unresolved={rid for rid,r in refs.items() if r['required'] and rid not in ready}
         require(set(meta['missing_required_media'])==unresolved and len(meta['missing_required_media'])==len(unresolved),'stale activity resource blockers')
-        if unresolved:required_blocked.append(ac)
+        if unresolved:required_blocked[ac]=sorted(unresolved)
         maps=[{**r,'media_code':rid} for rid,r in refs.items() if rid in ready]
         activity_rows.append({'row':data,'resolved_resources':maps})
         for b in cj['blocks']:
@@ -109,7 +111,7 @@ def compile_pair(c,p,review=None,media_root=None):
     require(len({(x['word'].casefold(),(x['part_of_speech'] or '').casefold()) for x in c['vocabulary']})==len(c['vocabulary']),'duplicate vocabulary natural key')
     stats={'lessons':len(lessons),'activities':len(acts),'questions':len(questions),'enabled_answers':enabled,'disabled_answers':len(p['answers'])-enabled,'codecs':dict(Counter(x['source_match_rule'] for x in c['questions'])),'resources':len(resources),'ready_resources':len(ready),'missing_resources':len(missing),'required_media_blocked_activities':len(required_blocked),'resource_links':sum(len(x) for x in links.values()),'required_resources':len({rid for x in links.values() for rid,r in x.items() if r['required']} | {v['audio_code'] for v in c['vocabulary'] if v.get('audio_code')}),'question_media_links':sum('pending_media_code' in q['options_json'] for q in questions.values()),'self_items':len(self_codes),'can_do':len(c['can_do_items']),'vocabulary':len(c['vocabulary'])}
     fixture=c['dataset_id'].startswith('dev-fixture-') and unit['code'].startswith('DEV-') and all(a['review_status']=='DEV_FIXTURE' and a['source_ref']=='DEV_FIXTURE' for a in p['answers']) and bool(p['sources']) and all(x.get('source_ref')=='DEV_FIXTURE' for x in p['sources']) and all(x['content_json']['source_ref']['book']=='DEV_FIXTURE' for x in acts.values()) and all(x['options_json']['source_ref']['book']=='DEV_FIXTURE' for x in questions.values()) and not required_blocked and not missing
-    plan={'unit':unit,'lessons':list(lessons.values()),'activities':activity_rows,'questions':list(questions.values()),'answers':dict(grouped),'media':list(ready.values()),'vocabulary':c['vocabulary'],'can_do':c['can_do_items'],'fixture_eligible':fixture,'stats':stats}
+    plan={'unit':unit,'lessons':list(lessons.values()),'activities':activity_rows,'questions':list(questions.values()),'answers':dict(grouped),'media':list(ready.values()),'vocabulary':c['vocabulary'],'can_do':c['can_do_items'],'fixture_eligible':fixture,'required_blocked':required_blocked,'stats':stats}
     return plan
 
 # All identifiers below come from constant table/column names, never a JSON key.
@@ -118,55 +120,64 @@ def compare_val(col,v):
     if col in JSON_COLUMNS and v is not None:return json.loads(v) if isinstance(v,str) else v
     return v
 
-def apply_fixture(plan,digest):
-    require(plan['fixture_eligible'],'apply denied: only explicit synthetic fixtures supported')
+def open_db():
     import mysql.connector
-    require(os.environ.get('IMPORT_DISPOSABLE_DB')=='YES','disposable database acknowledgement required')
-    conn=mysql.connector.connect(host=os.environ['DB_HOST'],port=int(os.environ.get('DB_PORT','3306')),user=os.environ['DB_USER'],password=os.environ['DB_PASSWORD'],database=os.environ['DB_NAME'],autocommit=False,connection_timeout=10)
-    cur=conn.cursor(dictionary=True); changes=Counter();locked=False
+    return mysql.connector.connect(host=os.environ['DB_HOST'],port=int(os.environ.get('DB_PORT','3306')),user=os.environ['DB_USER'],password=os.environ['DB_PASSWORD'],database=os.environ['DB_NAME'],autocommit=False,connection_timeout=10)
+
+def write_plan(cur,plan,ignore_publication=False):
+    """Insert the plan, or verify that the rows already equal it. Caller owns the transaction.
+    ignore_publication: a row published after import still counts as unchanged."""
+    changes=Counter()
+    def comparable(k,v):
+        v=compare_val(k,v)
+        if isinstance(v,float):v=Decimal(str(v)) # DECIMAL columns come back as Decimal
+        if ignore_publication and k=='is_published':return None
+        if ignore_publication and k=='content_json':return {x:y for x,y in v.items() if x!='published'}
+        return v
     def ensure(table,idcol,natural,data):
         cols=list(natural);query=' AND '.join(f'`{x}` <=> %s' for x in cols)
         cur.execute(f'SELECT * FROM `{table}` WHERE {query} FOR UPDATE',tuple(natural.values()));rs=cur.fetchall();require(len(rs)<=1,'ambiguous stable key')
         if rs:
-            row=rs[0];require(all(compare_val(k,row[k])==v for k,v in data.items()),f'content conflict in {table}');changes[f'{table}_unchanged']+=1;return row[idcol]
+            row=rs[0];require(all(comparable(k,row[k])==comparable(k,v) for k,v in data.items()),f'content conflict in {table}');changes[f'{table}_unchanged']+=1;return row[idcol]
         keys=list(data);params=[canonical(data[k]) if k in JSON_COLUMNS and data[k] is not None else data[k] for k in keys]
         cur.execute(f'INSERT INTO `{table}` ('+','.join(f'`{k}`' for k in keys)+') VALUES ('+','.join(['%s']*len(keys))+')',params);changes[f'{table}_inserted']+=1;return cur.lastrowid
-    def log(status,errors):cur.execute('INSERT INTO content_import_log(file_name,checksum,status,error_count) VALUES (%s,%s,%s,%s)',('fixture-pair.json',digest,status,errors))
+    unit=plan['unit'];uid=ensure('unit','unit_id',{'code':unit['code']},unit)
+    lids={}
+    for l in plan['lessons']:
+        r={k:v for k,v in l.items() if k!='unit_code'};r['unit_id']=uid;lids[l['code']]=ensure('lesson','lesson_id',{'code':r['code']},r)
+    mids={}
+    for m in plan['media']:
+        r={k:m.get(k) for k in ('media_type','track_code','url','public_id','duration_sec','license_status')};mids[m['media_code']]=ensure('media_asset','media_id',{'media_type':r['media_type'],'public_id':r['public_id']},r)
+    aids={}
+    for a in plan['activities']:
+        r=copy.deepcopy(a['row']);r['lesson_id']=lids[r.pop('lesson_code')];resolved=[{k:v for k,v in m.items() if k!='media_code'}|{'media_id':mids[m['media_code']]} for m in a['resolved_resources']];r['content_json']['media_refs']=resolved
+        for b in r['content_json']['blocks']:
+            if 'media_ref' in b:b['media_id']=mids[b.pop('media_ref')]
+        # Audio playing is explicit role/visibility in content_json, no implicit primary guess.
+        aids[r['code']]=ensure('activity','activity_id',{'code':r['code']},r)
+    for q in plan['questions']:
+        r=copy.deepcopy(q);r['activity_id']=aids[r.pop('activity_code')];options=r['options_json'];rid=options.pop('pending_media_code',None)
+        if rid is not None:options['media_id']=mids[rid]
+        qid=ensure('question','question_id',{'code':r['code']},r)
+        wanted=plan['answers'][q['code']];cur.execute('SELECT accepted_value,match_rule,is_primary,source_ref FROM answer_key WHERE question_id=%s FOR UPDATE',(qid,));old=cur.fetchall()
+        # SQL collation must not define key equality. Compare Python strings exactly.
+        def norm_answer(a):return (a['accepted_value'],a['match_rule'],bool(a['is_primary']),a['source_ref'])
+        if old:require(Counter(map(norm_answer,old))==Counter(map(norm_answer,wanted)),'answer set conflict');changes['answer_key_unchanged']+=len(old)
+        else:
+            for a in wanted:cur.execute('INSERT INTO answer_key(question_id,accepted_value,match_rule,is_primary,source_ref) VALUES (%s,%s,%s,%s,%s)',(qid,a['accepted_value'],a['match_rule'],a['is_primary'],a['source_ref']));changes['answer_key_inserted']+=1
+    for v in plan['vocabulary']:
+        r={k:v.get(k) for k in ('word','phonetic','part_of_speech','meaning_vi','example')};r.update(unit_id=uid,audio_id=mids.get(v.get('audio_code')));ensure('vocabulary','vocab_id',{'unit_id':uid,'word':r['word'],'part_of_speech':r['part_of_speech']},r)
+    for x in plan['can_do']:
+        r=dict(unit_id=uid,sort_order=x['sort_order'],statement=x['statement']);ensure('can_do_item','can_do_id',{'unit_id':uid,'sort_order':r['sort_order']},r)
+    return dict(changes)
+
+def run_locked(conn,digest,label,work):
+    """Run work(cur) in one transaction under the import lock, log it, then close conn."""
+    cur=conn.cursor(dictionary=True);locked=False
+    def log(status,errors):cur.execute('INSERT INTO content_import_log(file_name,checksum,status,error_count) VALUES (%s,%s,%s,%s)',(label,digest,status,errors))
     try:
         cur.execute("SELECT GET_LOCK('english6_content_import_v22',10) AS acquired");locked=cur.fetchone()['acquired']==1;require(locked,'import lock unavailable');conn.commit();conn.start_transaction()
-        # Fail closed on any learner data or nonfixture curriculum; never touch existing demo DB.
-        for table in ['student','attempt','attempt_answer','self_assessment','student_can_do','lesson_progress']:
-            cur.execute(f'SELECT COUNT(*) n FROM `{table}`');require(cur.fetchone()['n']==0,'database has learner records')
-        cur.execute("SELECT COUNT(*) n FROM unit WHERE code NOT LIKE 'DEV-%'");require(cur.fetchone()['n']==0,'database contains nonfixture Unit; use isolated DB')
-        unit=plan['unit'];uid=ensure('unit','unit_id',{'code':unit['code']},unit)
-        lids={}
-        for l in plan['lessons']:
-            r={k:v for k,v in l.items() if k!='unit_code'};r['unit_id']=uid;lids[l['code']]=ensure('lesson','lesson_id',{'code':r['code']},r)
-        mids={}
-        for m in plan['media']:
-            r={k:m.get(k) for k in ('media_type','track_code','url','public_id','duration_sec','license_status')};mids[m['media_code']]=ensure('media_asset','media_id',{'media_type':r['media_type'],'public_id':r['public_id']},r)
-        aids={}
-        for a in plan['activities']:
-            r=copy.deepcopy(a['row']);r['lesson_id']=lids[r.pop('lesson_code')];resolved=[{k:v for k,v in m.items() if k!='media_code'}|{'media_id':mids[m['media_code']]} for m in a['resolved_resources']];r['content_json']['media_refs']=resolved
-            for b in r['content_json']['blocks']:
-                if 'media_ref' in b:b['media_id']=mids[b.pop('media_ref')]
-            # Audio playing is explicit role/visibility in content_json, no implicit primary guess.
-            aids[r['code']]=ensure('activity','activity_id',{'code':r['code']},r)
-        for q in plan['questions']:
-            r=copy.deepcopy(q);r['activity_id']=aids[r.pop('activity_code')];options=r['options_json'];rid=options.pop('pending_media_code',None)
-            if rid is not None:options['media_id']=mids[rid]
-            qid=ensure('question','question_id',{'code':r['code']},r)
-            wanted=plan['answers'][q['code']];cur.execute('SELECT accepted_value,match_rule,is_primary,source_ref FROM answer_key WHERE question_id=%s FOR UPDATE',(qid,));old=cur.fetchall()
-            # SQL collation must not define key equality. Compare Python strings exactly.
-            def norm_answer(a):return (a['accepted_value'],a['match_rule'],bool(a['is_primary']),a['source_ref'])
-            if old:require(Counter(map(norm_answer,old))==Counter(map(norm_answer,wanted)),'answer set conflict');changes['answer_key_unchanged']+=len(old)
-            else:
-                for a in wanted:cur.execute('INSERT INTO answer_key(question_id,accepted_value,match_rule,is_primary,source_ref) VALUES (%s,%s,%s,%s,%s)',(qid,a['accepted_value'],a['match_rule'],a['is_primary'],a['source_ref']));changes['answer_key_inserted']+=1
-        for v in plan['vocabulary']:
-            r={k:v.get(k) for k in ('word','phonetic','part_of_speech','meaning_vi','example')};r.update(unit_id=uid,audio_id=mids.get(v.get('audio_code')));ensure('vocabulary','vocab_id',{'unit_id':uid,'word':r['word'],'part_of_speech':r['part_of_speech']},r)
-        for x in plan['can_do']:
-            r=dict(unit_id=uid,sort_order=x['sort_order'],statement=x['statement']);ensure('can_do_item','can_do_id',{'unit_id':uid,'sort_order':r['sort_order']},r)
-        log('OK',0);conn.commit();return dict(changes)
+        result=work(cur);log('OK',0);conn.commit();return result
     except Exception:
         conn.rollback()
         if locked:
@@ -178,6 +189,17 @@ def apply_fixture(plan,digest):
             try:cur.execute("SELECT RELEASE_LOCK('english6_content_import_v22')");cur.fetchall()
             except Exception:pass
         cur.close();conn.close()
+
+def apply_fixture(plan,digest):
+    require(plan['fixture_eligible'],'apply denied: only explicit synthetic fixtures supported')
+    require(os.environ.get('IMPORT_DISPOSABLE_DB')=='YES','disposable database acknowledgement required')
+    def work(cur):
+        # Fail closed on any learner data or nonfixture curriculum; never touch existing demo DB.
+        for table in ['student','attempt','attempt_answer','self_assessment','student_can_do','lesson_progress']:
+            cur.execute(f'SELECT COUNT(*) n FROM `{table}`');require(cur.fetchone()['n']==0,'database has learner records')
+        cur.execute("SELECT COUNT(*) n FROM unit WHERE code NOT LIKE 'DEV-%'");require(cur.fetchone()['n']==0,'database contains nonfixture Unit; use isolated DB')
+        return write_plan(cur,plan)
+    return run_locked(open_db(),digest,'fixture-pair.json',work)
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('content');parser.add_argument('server_only');parser.add_argument('--apply-fixture',action='store_true');parser.add_argument('--resource-review');parser.add_argument('--media-root');args=parser.parse_args()

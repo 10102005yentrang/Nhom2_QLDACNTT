@@ -144,4 +144,11 @@ class TestMySQL(unittest.TestCase):
             cur.execute(sql);self.assertEqual(cur.fetchone()[0],expected)
         cur.close();conn.close()
 
+def load_tests(loader,tests,pattern):
+    # CI chỉ chạy module này. Nạp ở đây vì test_trial_import dùng lại fixture bên trên.
+    if pattern is None:
+        import test_golden_vectors,test_resource_review,test_trial_import
+        for module in (test_golden_vectors,test_resource_review,test_trial_import):tests.addTests(loader.loadTestsFromModule(module))
+    return tests
+
 if __name__=='__main__':unittest.main(verbosity=2)

@@ -3,11 +3,15 @@ on:
   pull_request:
     paths:
       - 'backend/db/**'
+      - 'compose*.yaml'
+      - 'scripts/create-trial-db.sh'
       - '.github/workflows/content-import.yml'
   push:
     branches: [main]
     paths:
       - 'backend/db/**'
+      - 'compose*.yaml'
+      - 'scripts/create-trial-db.sh'
       - '.github/workflows/content-import.yml'
 permissions:
   contents: read
@@ -45,3 +49,40 @@ jobs:
           export DB_HOST=127.0.0.1 DB_PORT="$(docker port "$cid" 3306/tcp | sed 's/.*://')" DB_NAME=english6 DB_USER=fixture_app DB_PASSWORD=ci-fixture-only IMPORT_DISPOSABLE_DB=YES RUN_MYSQL_TEST=1
           cd backend/db/content_import
           /tmp/english6-import-venv/bin/python -m unittest -v test_import_content
+  trial-database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Create the trial database from a synthetic pair
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cp .env.example .env
+          sed -i "s/replace_with_local_password/$(openssl rand -hex 24)/;s/replace_with_local_root_password/$(openssl rand -hex 24)/;s/replace_with_random_session_secret/$(openssl rand -hex 32)/" .env
+          trial=(docker compose -f compose.yaml -f compose.trial.yaml)
+          # Self-written fixture. Its question image is pending, so one of three activities is held.
+          "${trial[@]}" build --quiet content-import # Its output must not end up in pair.json.
+          "${trial[@]}" run --rm -T --no-deps content-import -c '
+          import json
+          from test_import_content import image_fixture
+          content, private = image_fixture()
+          content["unit"].update(number=2, sort_order=2)
+          print(json.dumps([content, private]))' > /tmp/pair.json
+          jq '.[0]' /tmp/pair.json > /tmp/content.json
+          jq '.[1]' /tmp/pair.json > /tmp/server_only.json
+          bash scripts/create-trial-db.sh /tmp/content.json /tmp/server_only.json | tee /tmp/first.log
+          grep -q '"activity_inserted": 3' /tmp/first.log
+          grep -q 'DEV-TEST: published, 1 lessons, 2 published activities' /tmp/first.log
+          bash scripts/create-trial-db.sh /tmp/content.json /tmp/server_only.json | tee /tmp/second.log
+          if grep -q '_inserted' /tmp/second.log; then echo 'Expected a no-op'; exit 1; fi
+          # The normal development database must be refused.
+          if "${trial[@]}" run --rm -T --no-deps -e IMPORT_TRIAL_DB=YES -e DB_NAME=english6 -v /tmp/content.json:/input/content.json:ro -v /tmp/server_only.json:/input/server_only.json:ro content-import trial_import.py /input/content.json /input/server_only.json --apply-trial; then
+            echo 'Expected english6 to be refused'; exit 1
+          fi
+      - name: Clean disposable CI containers
+        if: always()
+        run: docker compose down -v

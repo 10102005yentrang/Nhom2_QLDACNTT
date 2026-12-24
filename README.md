@@ -33,7 +33,8 @@ printf '\nSESSION_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env   # chỉ chạ
 docker compose up -d --build --wait
 # Cho phép tạo database riêng cho test; volume mới thì tự có, chạy lại không sao.
 docker compose exec -T db bash /docker-entrypoint-initdb.d/00_test_grants.sh
-# Nạp hoạt động thử cho Unit 1 và Unit 2. Chỉ chạy một lần; chạy lại báo "Duplicate entry" và không ghi gì.
+# Nạp hoạt động thử cho Unit 1 và Unit 2. Chạy lại không sao: chỉ thêm dòng còn thiếu.
+# Unit 1 có thêm hoạt động bắt buộc, nên học sinh thử đã xong Unit 1 phải làm tiếp phần mới.
 docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot < /docker-entrypoint-initdb.d/03_seed_dev_activities.sql'
 ```
 
@@ -63,7 +64,7 @@ docker compose -p english6-team-test ps -a
 bash scripts/smoke-dev-seed.sh -p english6-team-test
 ```
 
-Nếu dùng project mặc định thì bỏ `-p english6-team-test` ở cả ba lệnh. Script smoke kiểm tra 3 container healthy, frontend HTML, health của backend/DB trực tiếp và qua proxy, 4 Unit/8 Lesson Unit 1 mẫu và việc phải đăng nhập mới xem được; script tự đăng ký một học sinh thử rồi xóa khi kết thúc (chỉ dùng với DB khởi tạo từ seed_dev.sql; không áp dụng số lượng đó cho DB đã import học liệu thật). Script tự lấy port host từ Docker, không cần Node trên host và không in mật khẩu. Nếu frontend chưa healthy, xem `docker compose -p english6-team-test logs --tail=50 frontend`. Không reset database hoặc dừng môi trường khác để xử lý lỗi port.
+Nếu dùng project mặc định thì bỏ `-p english6-team-test` ở cả ba lệnh. Script smoke kiểm tra 3 container healthy, frontend HTML, health của backend/DB trực tiếp và qua proxy, 4 Unit/8 Lesson Unit 1 mẫu, "Now I can", tra từ, lịch sử làm bài trống và việc phải đăng nhập mới xem được; script tự đăng ký một học sinh thử rồi xóa khi kết thúc (chỉ dùng với DB khởi tạo từ seed_dev.sql; không áp dụng số lượng đó cho DB đã import học liệu thật). Script tự lấy port host từ Docker, không cần Node trên host và không in mật khẩu. Nếu frontend chưa healthy, xem `docker compose -p english6-team-test logs --tail=50 frontend`. Không reset database hoặc dừng môi trường khác để xử lý lỗi port.
 
 ### Lệnh thường dùng
 
@@ -80,12 +81,24 @@ Test backend tự tạo rồi xóa các database riêng `english6_test_*`, khôn
 
 Source được mount cho dev; khi thay package.json/lockfile hay Dockerfile cần build lại. Không commit node_modules, dist, .env, hoặc học liệu/đáp án thật nếu chưa có quyền sử dụng. `dataset/` hiện là học liệu nguồn, không được copy vào image hay public frontend.
 
+### Database thử với học liệu thật (chỉ trên máy cá nhân)
+
+Học liệu thật chưa được duyệt nội dung và quyền sử dụng nên không nằm trong repo và **không được dùng cho bản công khai**. Thành viên có cặp file riêng có thể xem thử bằng database `english6_trial`, tách khỏi `english6`:
+
+```bash
+bash scripts/create-trial-db.sh /duong/dan/Content.json /duong/dan/ServerOnly.json
+docker compose -f compose.yaml -f compose.trial.yaml up -d --wait   # backend dùng english6_trial
+docker compose up -d --wait                                         # quay lại english6
+```
+
+Dùng project riêng thì thêm `-p ten-project` vào cuối lệnh đầu và vào hai lệnh sau. Tài khoản của hai database tách nhau, nên đăng ký lại khi đổi. Các lớp chặn, cách làm lại từ đầu (`--reset`) và danh sách hoạt động bị giữ lại: [README của bộ nhập](backend/db/content_import/README.md).
+
 ### Phạm vi và phần còn thiếu
 
 - Frontend là giao diện Figma đã có; demo UI sử dụng dữ liệu giả từ nguồn gốc.
-- Backend Express/MySQL đã có đủ 12 API Đợt 1 của [API Contract](docs/system-design/API_Contract.md): tài khoản, Unit, Lesson, hoạt động, làm bài tự chấm, mở khóa Unit và tiến độ. Các API Đợt 2 chưa có; câu `MULTI_CHOICE`, `MULTI_FIELD` chưa chấm được. Danh sách endpoint: [backend/README.md](backend/README.md).
+- Backend Express/MySQL đã có đủ 20 API của [API Contract](docs/system-design/API_Contract.md): tài khoản, Unit, Lesson, hoạt động, làm bài tự chấm, bài tự đánh giá, lịch sử, mở khóa Unit, tiến độ, "Now I can" và tra từ. Danh sách endpoint và cấu hình proxy khi deploy: [backend/README.md](backend/README.md).
 - Schema 15 bảng/106 cột/19 FK đang review tại PR #6: https://github.com/10102005yentrang/Nhom2_QLDACNTT/pull/6.
 - Data Dictionary v0.2 và ERD v0.5 ở `docs/system-design/` là bản đồng bộ với SQL từ PR #6, chờ thống nhất khi review.
 - Frontend cũ gọi API của app khác (login, state, submit, practice, exercise, role management). Các API đó **chưa chạy** trên backend này. Demo UI không chứng minh chức năng học tập thật đã hoàn thành.
-- Tiếp theo: PM và Frontend xác nhận mục 8 của API Contract, nối UI vào API, validate/import Unit 1 vào MySQL, tích hợp ảnh/audio Cloudinary, làm API Đợt 2.
+- Tiếp theo: PM và Frontend xác nhận mục 8 của API Contract, nối UI vào API, validate/import Unit 1 vào MySQL, tích hợp ảnh/audio Cloudinary.
 - Đây là môi trường phát triển, không phải production deployment.
