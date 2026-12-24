@@ -1,7 +1,7 @@
 // Làm bài tự chấm: từng dạng câu hỏi, nộp, kết quả, làm lại, mở Unit (FR-06, FR-07; BR-01, BR-03; contract mục 4, 5).
 import { describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
-import { button, fail, h2, ids, livePage, liveServer, openActivity, pageText, press, type, until, wait } from './live.test.helper'
+import { button, fail, ids, livePage, liveServer, openActivity, pageText, press, type, until, wait } from './live.test.helper'
 
 livePage()
 
@@ -212,7 +212,7 @@ describe('kết quả', () => {
     for (let count = 0; count < 3; count += 1) fireEvent.click(within(screen.getByRole('group', { name: /^Chọn/ })).getByRole('button', { name: /It can fly/ }))
     submit()
     await result()
-    expect(pageText()).toMatch(/33,33\s*\/\s*100/)
+    expect(pageText()).toMatch(/(?<!\d)33\s*\/\s*100/)
     expect(pageText()).toContain('1/3')
     expect(review()[0]).toMatch(/goldfish.*It can fly\..*It lives in water\./)
     expect(review()[0]).toContain('Chưa đúng')
@@ -280,7 +280,7 @@ describe('kết quả', () => {
     await screen.findByText('Which are toys?')
     pick(1, 'river')
     submit()
-    await h2(/Unit 2.*mở/)
+    await screen.findByText(/Unit 2 vừa được mở/, {}, wait)
     for (const link of screen.getAllByRole('link', { name: /Vào Unit 2/ })) expect(link.getAttribute('href')).toBe(`/chuong-trinh/${ids.nextUnit}`)
     // Làm lại không báo mở lần nữa.
     cleanup()
@@ -289,7 +289,7 @@ describe('kết quả', () => {
     pick(1, 'robot')
     submit()
     await result()
-    expect(screen.queryByRole('heading', { name: /Unit 2.*mở/ })).toBeNull()
+    expect(screen.queryByText(/vừa được mở/)).toBeNull()
     expect(server.state.attempts).toHaveLength(2)
   })
 

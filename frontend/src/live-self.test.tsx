@@ -57,7 +57,7 @@ describe('bài viết', () => {
     await until(() => expect(server.state.self[ids.writing]).toEqual({ text_answer: 'My kite is red.', checklist: ['K1'], confirmed: true }))
     expect(outline(/Write about/)).not.toContain('Đã xong')
     tick(/đọc lại bài/)
-    await screen.findByText(/hoàn thành bài này/, {}, wait)
+    await screen.findByText(/tính vào tiến độ/, {}, wait)
     expect(server.state.self[ids.writing]).toEqual({ text_answer: 'My kite is red.', checklist: ['K1', 'K2'], confirmed: true })
     expect(outline(/Write about/)).toContain('Đã xong')
   })
@@ -80,7 +80,7 @@ describe('bài viết', () => {
     tick(/viết đủ câu/)
     await until(() => expect(server.state.self[ids.writing].checklist).toEqual(['K2']))
     expect(outline(/Write about/)).toContain('Đã xong')
-    expect(pageText()).toMatch(/hoàn thành bài này/)
+    expect(pageText()).toMatch(/tính vào tiến độ/)
   })
 
   it('lưu lỗi thì không báo đã lưu, chữ còn nguyên; nộp lỗi thì chưa hiện checklist', async () => {

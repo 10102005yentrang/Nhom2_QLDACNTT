@@ -51,7 +51,7 @@ describe('lịch sử làm bài', () => {
     fireEvent.click(await screen.findByRole('link', { name: /Match the animals/ }))
     await screen.findByText('goldfish')
     expect(window.location.pathname).toBe(`/lich-su/${id}`)
-    expect(pageText()).toMatch(/33,33 \/ 100/)
+    expect(pageText()).toMatch(/(?<!\d)33 \/ 100/)
     expect(pageText()).toContain('1/3')
     expect(pageText()).toMatch(/parrot.*It lives in water\..*It can fly\./)
     expect(pageText()).toMatch(/1 câu chưa trả lời/)

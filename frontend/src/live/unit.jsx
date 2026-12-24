@@ -4,7 +4,7 @@ import { useParams } from 'react-router'
 import { api } from '../api'
 import { ActivityCard, Alert, Button, EmptyState, ProgressBar, StatusBadge, TextArrow, UnitCover } from '../components'
 import { usePage } from '../page'
-import { coverOf, formatNumber, lessonPath, lockReason, progressStatus, unitName, unitPath, unitStatus } from './model'
+import { coverOf, formatPercent, lessonPath, lockReason, progressStatus, unitName, unitPath, unitStatus } from './model'
 import { PageState, PartState } from './page-state'
 import { useApi } from './use-api'
 
@@ -34,7 +34,7 @@ function UnitDetail({ unit, units, lessons }) {
     </section>
     {status === 'done' && <UnitDone unit={unit} units={units} />}
     <ActivityCard icon={ListChecks} title={`Tiến độ ${unitName(unit)}`}>
-      <div className="detail-progress-copy"><span>{progress.done_activities}/{progress.total_activities} hoạt động bắt buộc</span><strong>{formatNumber(progress.percent)}%</strong></div>
+      <div className="detail-progress-copy"><span>{progress.done_activities}/{progress.total_activities} hoạt động bắt buộc</span><strong>{formatPercent(progress.percent)}</strong></div>
       <ProgressBar label={`Tiến độ ${unitName(unit)}`} value={progress.percent} color={status === 'done' ? 'green' : 'blue'} />
       {target && <Button className="unit-detail-continue" to={lessonPath(unit.unit_id, target.lesson_id)}>
         {status === 'done' ? 'Ôn lại' : status === 'learning' ? 'Học tiếp' : 'Bắt đầu học'} <ArrowRight size={17} aria-hidden="true" /></Button>}
@@ -72,7 +72,7 @@ function LessonCard({ unit, lesson, number }) {
       {!optional && <StatusBadge status={status} />}
     </div>
     {optional ? <p className="live-optional">Bài học tự chọn</p> : <div className="lesson-detail-card-progress">
-      <div><span>{progress.done_activities}/{progress.total_activities} bắt buộc</span><strong>{formatNumber(progress.percent)}%</strong></div>
+      <div><span>{progress.done_activities}/{progress.total_activities} bắt buộc</span><strong>{formatPercent(progress.percent)}</strong></div>
       <ProgressBar value={progress.percent} color={status === 'done' ? 'green' : 'blue'} label={`Tiến độ ${lesson.title}`} />
     </div>}
     <Button to={lessonPath(unit.unit_id, lesson.lesson_id)} variant={status === 'learning' ? 'primary' : 'secondary'} aria-label={`${action}: ${lesson.title}`}>{action} <ArrowRight size={15} aria-hidden="true" /></Button>

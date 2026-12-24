@@ -1,11 +1,12 @@
-import { api } from '../api'
+import { apiFor } from '../api'
 import { sameValue, toServerValue } from './answer-value'
 import { createSaver } from './saver'
 import { createStore } from './store'
 
 // Một lượt làm bài tự chấm: mở lượt khi có câu trả lời đầu tiên, tự lưu nháp, nộp (API 9, 10, 11).
 // store.answers: question_id -> giá trị đang thấy trên màn hình.
-export function createAnswerDraft(activity) {
+export function createAnswerDraft(studentId, activity) {
+  const api = apiFor(studentId)
   const { questions } = activity
   const toMap = answers => Object.fromEntries(answers.map(item => [item.question_id, item.value]))
   let attemptId = activity.draft?.attempt_id ?? null

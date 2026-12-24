@@ -6,7 +6,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { act, cleanup, configure, fireEvent, getConfig, render, screen, waitFor } from '@testing-library/react'
 
 type Json = any
-export type Call = { method: string, path: string, query: URLSearchParams, body: Json }
+export type Call = { method: string, path: string, query: URLSearchParams, body: Json, studentId: string | null } // studentId: header X-Student-Id
 type Reply = { status: number, body?: Json, headers?: Record<string, string> }
 type Match = [method: string, path: string | RegExp]
 
@@ -20,6 +20,8 @@ const round = (value: number) => Math.round(value * 100) / 100
 
 const lan = { student_id: 31, username: 'lanchi6b', full_name: 'Đỗ Lan Chi' }
 export const password = 'mat-khau-thu'
+// Em thứ hai dùng chung máy.
+export const huy = { student_id: 77, username: 'quanghuy', full_name: 'Trần Quang Huy', password: 'thuyen-giay' }
 
 const choices = (...labels: string[]) => labels.map((label, index) => ({ id: `C${index + 1}`, label }))
 const trueFalse = [{ id: 'TRUE', label: 'True' }, { id: 'FALSE', label: 'False' }]
@@ -243,7 +245,7 @@ export function liveServer({ signedIn = true, change }: { signedIn?: boolean, ch
     }],
     ['GET', /^\/api\/lessons\/(\d+)$/, id => {
       const lesson = state.lessons.find(item => item.lesson_id === id)
-      return !lesson ? fail(404, 'LESSON_NOT_FOUND', 'Không tìm thấy bài học') : guard(lesson.unit_id) ?? ok({ ...showLesson(lesson), activities: activitiesOf([id]).map(summary) })
+      return !lesson ? fail(404, 'LESSON_NOT_FOUND', 'Không tìm thấy bài học') : guard(lesson.unit_id) ?? ok({ unavailable_activity_count: 0, ...showLesson(lesson), activities: activitiesOf([id]).map(summary) })
     }],
     ['GET', /^\/api\/activities\/(\d+)$/, id => {
       const item = state.activities.find(entry => entry.activity_id === id)
@@ -354,6 +356,7 @@ export function liveServer({ signedIn = true, change }: { signedIn?: boolean, ch
       if (reply) return reply
     }
     if (!state.student && !/^\/api\/auth\/(login|register|logout)$/.test(call.path)) return fail(401, 'UNAUTHENTICATED', 'Em cần đăng nhập')
+    if (state.student && call.studentId !== null && call.studentId !== String(state.student.student_id) && !/^\/api\/auth\/(login|register|me)$/.test(call.path)) return fail(409, 'ACCOUNT_CHANGED', 'Phiên này là của học sinh khác')
     for (const [method, pattern, handler] of routes) {
       const found = method === call.method && call.path.match(pattern)
       if (found) return handler(Number(found[1]), call)
@@ -363,7 +366,8 @@ export function liveServer({ signedIn = true, change }: { signedIn?: boolean, ch
 
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input), 'http://localhost')
-    const call: Call = { method: (init.method ?? 'GET').toUpperCase(), path: url.pathname, query: url.searchParams, body: init.body ? JSON.parse(String(init.body)) : undefined }
+    const call: Call = { method: (init.method ?? 'GET').toUpperCase(), path: url.pathname, query: url.searchParams, body: init.body ? JSON.parse(String(init.body)) : undefined,
+      studentId: new Headers(init.headers).get('X-Student-Id') }
     calls.push(call)
     const reply = answer(call) // máy chủ xử lý ngay; `hold` chỉ giữ câu trả lời trên đường về
     const gate = gates.findIndex(item => matches(item.match, call))
@@ -386,6 +390,14 @@ export function liveServer({ signedIn = true, change }: { signedIn?: boolean, ch
       let open = () => {}
       gates.push({ match: [method, path], opened: new Promise(resolve => { open = resolve }) })
       return () => act(async () => { open() })
+    },
+    // Cửa sổ khác trên cùng máy đăng nhập em Huy. Em này chưa làm gì, nên mọi lượt có sau đó là do trang này ghi vào.
+    switchToHuy() {
+      const { password: _p, ...student } = huy
+      state.accounts.push(huy)
+      Object.assign(state, { student, attempts: [], self: {}, resume: null })
+      for (const item of state.activities) Object.assign(item, { status: 'NOT_STARTED', percent: 0, latest_score: null, best_score: null })
+      for (const item of state.canDo) item.checked = false
     },
     // Ghi sẵn một lượt đã nộp vào lịch sử.
     submitted(activityId: number, values: Json) {

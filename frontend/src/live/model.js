@@ -46,9 +46,12 @@ export function activityKind({ skill, grading_mode: mode, activity_type: type })
   return [skills[skill], kind].filter(Boolean).join(' · ')
 }
 
-const number = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 })
-export const formatNumber = value => number.format(value)
-export const formatScore = ({ score, max_score: max }) => `${number.format(score)} / ${number.format(max)}`
+// Màn hình chỉ hiện số nguyên cho dễ đọc; máy chủ vẫn giữ hai chữ số.
+// Tiến độ làm tròn xuống: chưa xong thì không hiện 100%, đã làm một phần thì không hiện 0%.
+export const formatPercent = percent => `${percent > 0 && percent < 1 ? 1 : Math.floor(percent)}%`
+// Điểm làm tròn thường, nhưng chỉ đạt điểm tối đa mới hiện điểm tối đa.
+export const formatPoints = (score, max = 100) => String(score < max ? Math.min(Math.round(score), max - 1) : max)
+export const formatScore = ({ score, max_score: max }) => `${formatPoints(score, max)} / ${max}`
 
 // Hoạt động nên làm tiếp trong một bài học: đang dở, rồi bắt buộc chưa xong, rồi chưa xong.
 export function nextInLesson(activities) {

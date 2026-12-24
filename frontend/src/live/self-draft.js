@@ -1,10 +1,11 @@
-import { api } from '../api'
+import { apiFor } from '../api'
 import { createSaver } from './saver'
 import { createStore } from './store'
 
 // Bài tự đánh giá (API 15). Mỗi lần lưu gửi cả bài viết, checklist và trạng thái xác nhận.
 // store: { text, checklist, saved }; saved là self_assessment máy chủ trả gần nhất, hoặc null.
-export function createSelfDraft(activity) {
+export function createSelfDraft(studentId, activity) {
+  const api = apiFor(studentId)
   const { self_assessment: initial } = activity
   const store = createStore({ text: initial?.text_answer ?? '', checklist: initial?.checklist ?? [], saved: initial })
   const saver = createSaver(() => save(false))

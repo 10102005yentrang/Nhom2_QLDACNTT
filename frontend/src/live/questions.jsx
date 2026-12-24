@@ -13,12 +13,18 @@ export function QuestionList({ activity, answers, onChange, disabled }) {
   if (shared && (type === 'MATCHING' || type === 'CLASSIFICATION')) {
     return <AssignmentBoard questions={questions} answers={answers} onChange={onChange} disabled={disabled} matching={type === 'MATCHING'} media={media} />
   }
-  return <ol className="live-questions">{questions.map((question, index) =>
+  const typed = questions.some(({ input }) => input.type === 'TEXT' || input.type === 'MULTI_FIELD')
+  return <>
+    {typed && <p className="exercise-hint">Em không cần gõ dấu chấm ở cuối câu trả lời. Thừa dấu chấm thì máy tính là chưa đúng.</p>}
+    <ol className="live-questions">{questions.map((question, index) =>
     <li key={question.question_id} id={`cau-${question.question_id}`} tabIndex={-1}>
       <Question question={question} number={index + 1} value={answers[question.question_id] ?? null} disabled={disabled}
         compact={shared && questions[0].input.choices.length <= 3} media={media} onChange={value => onChange(question.question_id, value)} />
     </li>)}</ol>
+  </>
 }
+
+const needsAll = 'Cần đúng đủ mọi ý mới được điểm.'
 
 function Question({ question, number, value, disabled, compact, media, onChange }) {
   const promptId = useId()
@@ -28,9 +34,10 @@ function Question({ question, number, value, disabled, compact, media, onChange 
   return <fieldset className="surface question-card live-question" disabled={disabled} aria-labelledby={`${promptId}-n ${promptId}`}>
     <span className="eyebrow" id={`${promptId}-n`}>CÂU {number}</span>
     <LiveImage media={media.find(item => item.media_id === question.media_id)} />
+    {input.type === 'MULTI_FIELD' && <p className="exercise-hint">{needsAll}</p>}
     {blanks ?? <>
       <p className="question-prompt" id={promptId} lang="en">{question.prompt}</p>
-      {input.type === 'MULTI_CHOICE' && <p className="exercise-hint">Chọn mọi đáp án đúng.</p>}
+      {input.type === 'MULTI_CHOICE' && <p className="exercise-hint">Chọn mọi đáp án đúng. {needsAll}</p>}
       <ChoiceList input={input} value={value} compact={compact} disabled={disabled} onChange={onChange} />
     </>}
   </fieldset>

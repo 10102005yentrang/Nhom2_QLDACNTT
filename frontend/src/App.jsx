@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardList, CloudOff, GraduationCap, House, Languages, Link2, LogOut, Menu, RotateCcw, Sparkles, UserRound, X } from 'lucide-react'
+import { Bell, BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardList, CloudOff, FlaskConical, GraduationCap, House, Languages, Link2, LogOut, Menu, RotateCcw, Sparkles, UserRound, X } from 'lucide-react'
 import { createBrowserRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router'
 import { Avatar, Brand, Breadcrumb, Button, EmptyState, LoadingState } from './components'
 import { Home } from './dashboard'
@@ -60,7 +60,7 @@ function Sidebar({ open, close, closeButton }) {
       <p className="nav-label nav-label--personal">CÁ NHÂN</p>
       <NavItem item={navigation[5]} onNavigate={close} />
       <button className="nav-item nav-signout" type="button" disabled={logout.busy} onClick={logout.start}>
-        <LogOut size={20} strokeWidth={1.85} aria-hidden="true" /> Đăng xuất
+        <LogOut size={20} strokeWidth={1.85} aria-hidden="true" /> {logout.label}
       </button>
       {logout.dialog}
     </nav>
@@ -144,10 +144,11 @@ function SampleActions() {
 
 function SampleFrame() {
   const { pathname } = useLocation()
-  return <Shell breadcrumb={<SampleBreadcrumb />} actions={<SampleActions key={pathname} />} />
+  return <Shell breadcrumb={<SampleBreadcrumb />} actions={<SampleActions key={pathname} />}
+    notice={<p className="sample-banner"><FlaskConical size={16} aria-hidden="true" /> <span>Em đang dùng tài khoản mẫu, bài làm không được lưu.</span> <Link to={registerPath}>Đăng ký</Link></p>} />
 }
 
-function Shell({ breadcrumb, actions }) {
+function Shell({ breadcrumb, actions, notice }) {
   const [open, setOpen] = useState(false)
   const location = useLocation()
   const menuButton = useRef(null)
@@ -179,6 +180,7 @@ function Shell({ breadcrumb, actions }) {
     <div className="app-main" inert={open}>
       <a className="skip-link" href="#main-content">Đến nội dung chính</a>
       <Header breadcrumb={breadcrumb} actions={actions} open={open} toggle={() => setOpen(true)} menuButton={menuButton} />
+      {notice}
       <main className="page-container" id="main-content" tabIndex={-1}><Outlet /></main>
     </div>
   </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, CircleCheck, Lightbulb, ListChecks } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleCheck, Clock3, Lightbulb, ListChecks } from 'lucide-react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { ActivityCard, Button, EmptyState, PageIntro, ProgressBar, StatusBadge } from '../components'
@@ -9,7 +9,7 @@ import { AutoActivity } from './auto-activity'
 import { Blocks } from './blocks'
 import { findDraft } from './draft-registry'
 import { LiveAudio, LiveImage } from './media'
-import { activityKind, activityPath, formatNumber, lessonPath, lockReason, nextInLesson, progressStatus, unitName, unitPath } from './model'
+import { activityKind, activityPath, formatPercent, lessonPath, lockReason, nextInLesson, progressStatus, unitName, unitPath } from './model'
 import { PageState, PartState } from './page-state'
 import { ReadActivity, SelfActivity } from './self-activity'
 import { useApi } from './use-api'
@@ -36,6 +36,9 @@ function LessonDetail({ unit, units, lesson: request, siblings, crumbs }) {
   // Chỉ chọn một lần khi mở trang: làm xong bài thì không tự nhảy sang bài khác.
   const [initialId] = useState(() => (nextInLesson(activities) ?? activities[0])?.activity_id)
   const [opened, setOpened] = useState(null)
+  // Unit vừa xong trong lần mở trang này, và hoạt động đã làm xong Unit: lời báo hiện ngay tại đó.
+  const [unitWasDone] = useState(unit.progress.status === 'DONE')
+  const [lastActivityId, setLastActivityId] = useState(null)
   const requestedId = params.get('hoat-dong')
   const activity = activities.find(item => requestedId ? String(item.activity_id) === requestedId : item.activity_id === initialId)
   const activityId = activity?.activity_id
@@ -57,14 +60,17 @@ function LessonDetail({ unit, units, lesson: request, siblings, crumbs }) {
     setData(old => ({ ...old, progress: outcome.lesson_progress,
       activities: old.activities.map(item => item.activity_id === activityId ? { ...item, ...outcome.activity } : item) }))
     if (outcome.unlocked_unit_id) setOpened(outcome.unlocked_unit_id)
-    if (outcome.lesson_progress.status === 'DONE') reloadUnits()
+    if (outcome.lesson_progress.status === 'DONE') {
+      setLastActivityId(old => old ?? activityId)
+      reloadUnits()
+    }
   }, [activityId, setData, reloadUnits])
 
   // Lưu nháp: bài đã hoàn thành thì giữ nguyên, còn lại hiện phần trăm đang làm.
   const updateProgress = useCallback(({ percent }) => setData(old => ({ ...old,
     activities: old.activities.map(item => item.activity_id === activityId && item.status !== 'DONE' ? { ...item, status: 'IN_PROGRESS', percent } : item) })), [activityId, setData])
 
-  if (!activities.length) return <EmptyState page title="Bài học chưa có hoạt động" description="Em chọn bài học khác nhé."
+  if (!activities.length) return <EmptyState page title="Bài học chưa có hoạt động" description={unavailableText(lesson.unavailable_activity_count) || 'Em chọn bài học khác nhé.'}
     action={<Button to={unitPath(unit.unit_id)}>Về {unitName(unit)}</Button>} />
 
   const index = activities.indexOf(activity)
@@ -77,10 +83,11 @@ function LessonDetail({ unit, units, lesson: request, siblings, crumbs }) {
     : nextLesson ? { to: lessonPath(unit.unit_id, nextLesson.lesson_id), label: 'Bài học tiếp theo' }
       : { to: unitPath(unit.unit_id), label: `Về ${unitName(unit)}` }
   const optional = lesson.progress.total_activities === 0
+  const unitDone = openedUnit || (!unitWasDone && unit.progress.status === 'DONE')
+  const milestone = unitDone && lastActivityId === activityId && <UnitDoneNotice unit={unit} opened={openedUnit} />
   return <div className="lesson-detail live-page">
     <PageIntro kicker={`${unitName(unit).toUpperCase()} · ${unit.title}`} title={<span lang="en">{lesson.title}</span>}
       description={`Bài học ${lessonIndex + 1}/${siblings.length}`} action={!optional && <StatusBadge status={progressStatus(lesson.progress.status)} />} />
-    {openedUnit && <NewUnitNotice unit={openedUnit} />}
     <div className="lesson-detail-layout">
       <div className="lesson-detail-main">
         {activity ? <section className="surface lesson-activity" aria-labelledby="lesson-activity-title">
@@ -90,7 +97,7 @@ function LessonDetail({ unit, units, lesson: request, siblings, crumbs }) {
               <p className="live-kind">{activityKind(activity)}</p></div>
             {activity.status === 'DONE' && <StatusBadge status="done" />}
           </div>
-          <ActivityPanel key={activity.activity_id} summary={activity} onOutcome={updateOutcome} onProgress={updateProgress} nextLink={nextLink} />
+          <ActivityPanel key={activity.activity_id} summary={activity} onOutcome={updateOutcome} onProgress={updateProgress} nextLink={nextLink} milestone={milestone} />
         </section> : <EmptyState title="Không tìm thấy hoạt động" description="Hoạt động này không có trong bài học. Em chọn hoạt động khác trong danh sách nhé." />}
         <nav className="lesson-step-controls" aria-label="Chuyển hoạt động">
           {before ? <Button to={linkTo(before)} variant="secondary"><ArrowLeft size={17} aria-hidden="true" /> Hoạt động trước</Button>
@@ -100,32 +107,39 @@ function LessonDetail({ unit, units, lesson: request, siblings, crumbs }) {
       </div>
       <aside className="lesson-detail-side">
         <ActivityCard icon={ListChecks} title="Hoạt động trong bài">
-          {optional ? <p className="live-optional">Bài học này là phần tự chọn.</p> : <><div className="detail-progress-copy"><span>{lesson.progress.done_activities}/{lesson.progress.total_activities} hoạt động bắt buộc</span><strong>{formatNumber(lesson.progress.percent)}%</strong></div>
+          {optional ? <p className="live-optional">Bài học này là phần tự chọn.</p> : <><div className="detail-progress-copy"><span>{lesson.progress.done_activities}/{lesson.progress.total_activities} hoạt động bắt buộc</span><strong>{formatPercent(lesson.progress.percent)}</strong></div>
           <ProgressBar value={lesson.progress.percent} color={lesson.progress.status === 'DONE' ? 'green' : 'blue'} label="Tiến độ bài học" /></>}
           <ol className="activity-outline">{activities.map((item, position) => <li key={item.activity_id}>
             <Link className="activity-outline-link" to={linkTo(item)} aria-current={item === activity ? 'step' : undefined}>
               <span className={`activity-outline-number${item.status === 'DONE' ? ' is-done' : ''}`}>{item.status === 'DONE' ? <Check size={15} aria-hidden="true" /> : position + 1}</span>
               <span className="live-outline-text"><span lang="en">{item.instruction}</span>
-                <small>{item.status === 'DONE' ? 'Đã xong' : item.status === 'IN_PROGRESS' ? `Đang làm · ${formatNumber(item.percent)}%` : item.required ? 'Chưa làm' : 'Tự chọn'}</small></span>
+                <small>{item.status === 'DONE' ? 'Đã xong' : item.status === 'IN_PROGRESS' ? `Đang làm · ${item.percent < 100 ? formatPercent(item.percent) : 'chưa nộp'}` : item.required ? 'Chưa làm' : 'Tự chọn'}</small></span>
             </Link></li>)}</ol>
+          <UnavailableNote count={lesson.unavailable_activity_count} />
         </ActivityCard>
       </aside>
     </div>
   </div>
 }
 
-function NewUnitNotice({ unit }) {
+const unavailableText = count => count > 0 ? `Còn ${count} hoạt động chưa mở vì đang chờ hình hoặc âm thanh.` : ''
+function UnavailableNote({ count }) {
+  return count > 0 && <p className="live-unavailable"><Clock3 size={16} aria-hidden="true" /> {unavailableText(count)}</p>
+}
+
+// Nút đi tiếp nằm ngay dưới lời báo (nextLink), nên ở đây không lặp lại.
+function UnitDoneNotice({ unit, opened }) {
   return <section className="unit-milestone" role="status">
     <header className="unit-milestone-header"><span className="tile-icon" aria-hidden="true"><CircleCheck size={29} /></span>
-      <div><h2>{unitName(unit)} vừa được mở!</h2><p>Em đã hoàn thành mọi hoạt động bắt buộc trước đó. Tiếp theo là <strong lang="en">{unit.title}</strong>.</p></div></header>
-    <div className="unit-milestone-next"><Button to={unitPath(unit.unit_id)}>Vào {unitName(unit)} <ArrowRight size={16} aria-hidden="true" /></Button></div>
+      <div><h3>Em đã hoàn thành {unitName(unit)}!</h3>
+        <p>{opened ? <><strong>{unitName(opened)} vừa được mở!</strong> Tiếp theo là <strong lang="en">{opened.title}</strong>.</> : 'Em có thể ôn lại bất cứ lúc nào.'}</p></div></header>
   </section>
 }
 
 // Hình đã có chỗ trong nội dung; hình còn lại hiện ở đầu bài.
 const mediaIdsOf = blocks => blocks.flatMap(block => [block.media_id, ...(Array.isArray(block.blocks) ? mediaIdsOf(block.blocks) : [])])
 
-function ActivityPanel({ summary, onOutcome, onProgress, nextLink }) {
+function ActivityPanel({ summary, onOutcome, onProgress, nextLink, milestone }) {
   const { session } = useDemoSession()
   // Bài này còn phần chưa lưu từ lần mở trước thì lưu xong mới tải, để không thấy bản cũ.
   const load = useMemo(() => async path => {
@@ -149,6 +163,6 @@ function ActivityPanel({ summary, onOutcome, onProgress, nextLink }) {
       {loose.map(item => <LiveImage key={item.media_id} media={item} />)}
       <Blocks blocks={content.blocks} media={media} />
     </div>
-    <Body activity={activity} onOutcome={onOutcome} onProgress={onProgress} nextLink={nextLink} />
+    <Body activity={activity} onOutcome={onOutcome} onProgress={onProgress} nextLink={nextLink} milestone={milestone} />
   </>
 }

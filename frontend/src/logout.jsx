@@ -4,7 +4,7 @@ import { ConfirmationModal } from './components'
 import { loginPath } from './demo-auth'
 import { useDemoSession } from './session'
 
-// Đăng xuất và các hộp thoại khi chưa đăng xuất được. Trả { start, busy, dialog }.
+// Đăng xuất và các hộp thoại khi chưa đăng xuất được. Trả { start, busy, label, dialog }.
 export function useLogout() {
   const { logout } = useDemoSession()
   const navigate = useNavigate()
@@ -27,5 +27,5 @@ export function useLogout() {
       : 'Tài khoản của em vẫn đang mở trên máy này. Em kiểm tra mạng rồi thử lại nhé.'}
     cancelLabel="Ở lại" confirmLabel={problem === 'unsaved' ? 'Vẫn đăng xuất' : 'Thử lại'} confirmVariant={problem === 'unsaved' ? 'danger' : 'primary'}
     onCancel={() => setProblem(null)} onConfirm={() => run(problem === 'unsaved')} />
-  return { start: () => run(false), busy, dialog }
+  return { start: () => run(false), busy, label: busy ? 'Đang đăng xuất…' : 'Đăng xuất', dialog }
 }

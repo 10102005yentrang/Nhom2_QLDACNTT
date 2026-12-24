@@ -1,11 +1,14 @@
-import { BookOpen, Check, ClipboardList, Minus } from 'lucide-react'
+import { Check, ClipboardList, Minus, X } from 'lucide-react'
 import { describeValue, isAnswered } from './answer-value'
 
 const outcomes = {
   correct: ['Đúng', Check],
-  incorrect: ['Chưa đúng', BookOpen],
+  incorrect: ['Chưa đúng', X],
   unanswered: ['Chưa trả lời đủ', Minus],
 }
+
+// Câu trả lời nhiều ý: mỗi ý một dòng.
+const Lines = ({ lines }) => lines.map((line, index) => <span className="live-answer-line" key={index}>{line}</span>)
 
 // Đúng/sai từng câu của một lượt đã nộp. `questions` rỗng khi hoạt động không còn mở được.
 export function AnswerReview({ results, questions }) {
@@ -13,7 +16,7 @@ export function AnswerReview({ results, questions }) {
   const typed = questions.some(({ input }) => input.type === 'TEXT' || input.type === 'MULTI_FIELD')
   return <section className="result-answer-review" aria-labelledby="result-review-title">
     <div className="review-heading"><ClipboardList size={22} aria-hidden="true" /><h2 id="result-review-title">Xem lại câu trả lời</h2></div>
-    {typed && <p className="exercise-hint">Khi chấm, chữ hoa và chữ thường được coi như nhau. Đáp án bên dưới viết bằng chữ thường.</p>}
+    {typed && <p className="exercise-hint">Đáp án bên dưới hiện bằng chữ thường. Khi viết, em nhớ viết hoa tên riêng và đầu câu nhé. Máy chấm không phân biệt chữ hoa, chữ thường.</p>}
     <ol className="review-list">{results.map((result, index) => {
       const question = questionById.get(result.question_id)
       const answered = question ? isAnswered(question, result.value) : result.value !== null
@@ -25,8 +28,8 @@ export function AnswerReview({ results, questions }) {
           <span className={`answer-review-status answer-review-status--${outcome}`}><Icon size={14} aria-hidden="true" /> {label}</span></div>
         {question && <p className="question-prompt" lang="en">{question.prompt}</p>}
         <dl className="exercise-written-review">
-          <div><dt>Em trả lời</dt><dd lang={given ? 'en' : 'vi'}>{given || 'Chưa trả lời'}</dd></div>
-          <div><dt>Đáp án đúng</dt><dd lang="en">{describeValue(question, result.correct_value)}</dd></div>
+          <div><dt>Em trả lời</dt><dd lang={given.length ? 'en' : 'vi'}>{given.length ? <Lines lines={given} /> : 'Chưa trả lời'}</dd></div>
+          <div><dt>Đáp án đúng</dt><dd lang="en"><Lines lines={describeValue(question, result.correct_value)} /></dd></div>
         </dl>
       </li>
     })}</ol>

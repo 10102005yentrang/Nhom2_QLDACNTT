@@ -23,21 +23,32 @@ export class ApiError extends Error {
   }
 }
 
-let onExpired = () => {}
-// Đăng ký hàm chạy khi một API báo hết phiên. Chỉ phiên đăng nhập (session.jsx) dùng.
-export function setExpiredHandler(handler) {
-  onExpired = handler
+// Hai việc dưới đây chỉ phiên đăng nhập (session.jsx) dùng.
+// Học sinh mà tab này đang hiện, hoặc null khi chưa đăng nhập hay đang dùng tài khoản mẫu.
+let currentStudent = null
+export function setCurrentStudent(studentId) {
+  currentStudent = studentId
+}
+// Hàm nhận (mã lỗi, học sinh đã gửi request) khi máy chủ báo hết phiên hoặc đã đổi tài khoản.
+let onSessionLost = () => {}
+export function setSessionLostHandler(handler) {
+  onSessionLost = handler
 }
 
 // Trả nguyên body { data, meta }, hoặc null khi 204.
-async function send(method, path, body) {
+// Mọi tab dùng chung cookie, nên luôn gửi kèm học sinh của tab: tab khác đã đăng nhập em khác thì
+// máy chủ từ chối (ACCOUNT_CHANGED) thay vì ghi vào tài khoản của em đó (contract mục 7).
+async function send(studentId, method, path, body) {
   const text = body === undefined ? undefined : JSON.stringify(body)
   let response
   let result
   try {
     response = await fetch(path, {
       method,
-      headers: text === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(text !== undefined && { 'Content-Type': 'application/json' }),
+        ...(studentId !== null && { 'X-Student-Id': String(studentId) }),
+      },
       body: text,
       // Rời trang khi đang lưu thì trình duyệt vẫn gửi nốt.
       keepalive: method !== 'GET' && (text?.length ?? 0) < KEEPALIVE_LIMIT,
@@ -54,7 +65,7 @@ async function send(method, path, body) {
   }
 
   const error = json?.error ?? {}
-  if (error.code === 'UNAUTHENTICATED') onExpired()
+  if (error.code === 'UNAUTHENTICATED' || error.code === 'ACCOUNT_CHANGED') onSessionLost(error.code, studentId)
   throw new ApiError(response.status, {
     code: error.code,
     // Lỗi 5xx nói chuyện kỹ thuật (cơ sở dữ liệu, proxy), không hiện cho học sinh.
@@ -68,10 +79,15 @@ function parse(text) {
   try { return JSON.parse(text) } catch { return null }
 }
 
-export const api = {
-  get: async path => (await send('GET', path)).data,
+const createApi = studentOf => ({
+  get: async path => (await send(studentOf(), 'GET', path)).data,
   // Kèm meta, dùng cho danh sách có trang.
-  getPage: path => send('GET', path),
-  post: async (path, body) => (await send('POST', path, body))?.data,
-  put: async (path, body) => (await send('PUT', path, body))?.data,
-}
+  getPage: path => send(studentOf(), 'GET', path),
+  post: async (path, body) => (await send(studentOf(), 'POST', path, body))?.data,
+  put: async (path, body) => (await send(studentOf(), 'PUT', path, body))?.data,
+})
+
+// Dùng trong các trang: gửi theo học sinh đang hiện.
+export const api = createApi(() => currentStudent)
+// Dùng cho việc còn chạy sau khi rời trang (lưu nháp): luôn gửi theo học sinh đã mở bài.
+export const apiFor = studentId => createApi(() => studentId)

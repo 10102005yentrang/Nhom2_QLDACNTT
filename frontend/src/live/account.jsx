@@ -7,7 +7,7 @@ import { validateNewPassword } from '../demo-auth'
 import { useLogout } from '../logout'
 import { usePage } from '../page'
 import { useDemoSession } from '../session'
-import { formatNumber } from './model'
+import { formatPercent } from './model'
 import { PartState } from './page-state'
 import { useApi } from './use-api'
 
@@ -23,12 +23,12 @@ export function LiveAccount() {
         <div className="student-profile"><Avatar large /><dl>
           <div><dt>Họ và tên</dt><dd className="student-full-name">{session.name}</dd></div>
           <div><dt>Tên đăng nhập</dt><dd>{session.username}</dd></div></dl></div>
-        <Button variant="secondary" disabled={logout.busy} onClick={logout.start}><LogOut size={17} aria-hidden="true" /> Đăng xuất</Button>
+        <Button variant="secondary" disabled={logout.busy} onClick={logout.start}><LogOut size={17} aria-hidden="true" /> {logout.label}</Button>
         {logout.dialog}
       </ActivityCard>
       <ActivityCard icon={ChartNoAxesColumnIncreasing} title="Tổng quan học tập" tone="green">
         {!progress.data ? <PartState request={progress} /> : <>
-          <div className="account-progress-label"><span>Tiến độ chương trình</span><strong>{formatNumber(progress.data.program.percent)}%</strong></div>
+          <div className="account-progress-label"><span>Tiến độ chương trình</span><strong>{formatPercent(progress.data.program.percent)}</strong></div>
           <ProgressBar value={progress.data.program.percent} label="Tiến độ chương trình" />
           <TextArrow to="/tien-do">Xem tiến độ chi tiết</TextArrow></>}
       </ActivityCard>

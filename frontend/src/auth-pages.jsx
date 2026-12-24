@@ -3,7 +3,7 @@ import { ArrowRight, Eye, EyeOff, FlaskConical, IdCard, LockKeyhole, Sparkles, U
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { Alert, Button, ConfirmationModal, InputField } from './components'
 import { api } from './api'
-import { dashboardPath, loginPath, registerPath, validateLogin, validateRegistration } from './demo-auth'
+import { dashboardPath, loginPath, normalizeUsername, registerPath, validateLogin, validateRegistration } from './demo-auth'
 import { usePageTitle } from './page'
 import { useDemoSession } from './session'
 import { resetDemoData } from './student-data'
@@ -45,32 +45,30 @@ export function focusError(prefix, errors) {
 }
 
 // Lỗi của máy chủ khi gửi form. Khi nhập sai quá nhiều lần thì khóa nút cho tới hết thời gian chờ.
-export function useFormFailure() {
+// Máy chủ đếm theo tên đăng nhập, nên chỉ khóa khi `username` còn là tên đã bị chặn.
+export function useFormFailure(username = '') {
   const [failure, setFailure] = useState('')
-  const [waitUntil, setWaitUntil] = useState(0)
+  const [block, setBlock] = useState(null) // { username, message, until }
   const [now, setNow] = useState(0)
-  const seconds = Math.max(0, Math.ceil((waitUntil - now) / 1000))
+  const waitUntil = block?.until ?? 0
+  const blocked = block?.username === username
+  const seconds = blocked ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0
   useEffect(() => {
     if (!waitUntil) return
     const timer = setInterval(() => {
       setNow(Date.now())
-      if (Date.now() >= waitUntil) {
-        setWaitUntil(0)
-        setFailure('')
-      }
+      if (Date.now() >= waitUntil) setBlock(null)
     }, 1000)
     return () => clearInterval(timer)
   }, [waitUntil])
   return {
-    failure,
+    failure: blocked ? block.message : failure,
     waiting: seconds > 0 ? `Chờ ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '',
-    clear: () => { if (!waitUntil) setFailure('') },
+    clear: () => setFailure(''),
     report(error) {
-      setFailure(error.message)
-      if (error.retryAfter) {
-        setNow(Date.now())
-        setWaitUntil(Date.now() + error.retryAfter * 1000)
-      }
+      if (!error.retryAfter) return setFailure(error.message)
+      setNow(Date.now())
+      setBlock({ username, message: error.message, until: Date.now() + error.retryAfter * 1000 })
     },
   }
 }
@@ -87,11 +85,11 @@ export function Login() {
   const { state } = useLocation()
   const [values, setValues] = useState({ username: '', password: '' })
   const [errors, setErrors] = useState({})
-  const form = useFormFailure()
+  const form = useFormFailure(normalizeUsername(values.username))
   const [busy, setBusy] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const [resetStatus, setResetStatus] = useState(null)
-  if (session) return <SignedIn />
+  if (session?.server) return <SignedIn />
 
   function update(event) {
     const { name, value } = event.target
@@ -153,7 +151,7 @@ export function Registration() {
   const [errors, setErrors] = useState({})
   const [failure, setFailure] = useState('')
   const [busy, setBusy] = useState(false)
-  if (session) return <SignedIn />
+  if (session?.server) return <SignedIn />
 
   function update(event) {
     const { name, value } = event.target

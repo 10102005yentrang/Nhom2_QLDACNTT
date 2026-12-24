@@ -45,7 +45,7 @@ function Block({ block, mediaById }) {
       return <LiveImage media={mediaById.get(block.media_id)} caption={block.caption} />
     case 'CONTEXT_REF':
       return <details className="live-context" open>
-        <summary><BookOpen size={18} aria-hidden="true" /> Nội dung cần xem lại</summary>
+        <summary><BookOpen size={18} aria-hidden="true" /> Đọc lại bài trước (không phải làm lại)</summary>
         {block.title && <p className="live-context-title" lang="en">{block.title}</p>}
         <div className="activity-content">{(Array.isArray(block.blocks) ? block.blocks : []).map((item, index) => <Block key={index} block={item} mediaById={mediaById} />)}</div>
       </details>

@@ -61,24 +61,24 @@ export function PublicLayout() {
 
 const benefits = [
   [Compass, 'blue', 'Học theo nhịp của em', 'Chia bài học thành từng bước nhỏ. Em có thể dừng lại, ôn tập và quay lại khi sẵn sàng.'],
-  [ListChecks, 'green', 'Luyện tập có phản hồi', 'Kiểm tra câu trả lời ngay sau mỗi câu hỏi để biết em đã hiểu gì và cần ôn phần nào.'],
-  [Target, 'amber', 'Thấy mình tiến bộ', 'Theo dõi bài đã hoàn thành và lưu từ vựng để ôn lại những gì em mới học.'],
+  [ListChecks, 'green', 'Luyện tập có phản hồi', 'Nộp bài xong, em biết câu nào đúng, câu nào chưa đúng và xem được đáp án.'],
+  [Target, 'amber', 'Thấy mình tiến bộ', 'Theo dõi bài đã hoàn thành và xem lại điểm của những lượt đã nộp.'],
 ]
 
 const skills = [
-  [Languages, 'Từ vựng', 'Nhớ từ mới qua chủ đề và câu ví dụ.'],
+  [Languages, 'Từ vựng', 'Tra từ, phiên âm và nghĩa theo từng chủ đề.'],
   [NotebookPen, 'Ngữ pháp', 'Hiểu cấu trúc qua những câu quen thuộc.'],
-  [AudioLines, 'Phát âm', 'Nghe từ và đọc theo để nói rõ hơn.'],
-  [Headphones, 'Nghe', 'Nhận biết từ và luyện nghe theo mẫu.'],
+  [AudioLines, 'Phát âm', 'Học quy tắc phát âm và tập đọc to các từ.'],
+  [Headphones, 'Nghe', 'Làm quen với bài hội thoại. Âm thanh sẽ được thêm dần.'],
   [MessageCircle, 'Nói', 'Đọc thành tiếng và tập nói theo câu mẫu.'],
-  [BookOpen, 'Đọc', 'Đọc câu ví dụ và tìm ý chính.'],
+  [BookOpen, 'Đọc', 'Đọc bài ngắn và trả lời câu hỏi.'],
   [PenLine, 'Viết', 'Tập đặt câu với từ mới và mẫu câu đã học.'],
 ]
 
 const steps = [
-  ['Bắt đầu từ Unit 1', 'Khám phá từ mới, nghe phát âm và đọc ví dụ của chủ đề đầu tiên.'],
-  ['Học và luyện tập', 'Ôn ngữ pháp, trả lời câu hỏi và xem giải thích ngay sau mỗi đáp án.'],
-  ['Mở khóa chủ đề tiếp theo', 'Hoàn thành các bài trong chủ đề hiện tại để tiếp tục, hoặc quay lại ôn khi cần.'],
+  ['Bắt đầu từ Unit 1', 'Đọc bài hội thoại và làm quen với từ mới của chủ đề đầu tiên.'],
+  ['Học và luyện tập', 'Ôn ngữ pháp, trả lời câu hỏi, nộp bài rồi xem lại đáp án.'],
+  ['Mở khóa chủ đề tiếp theo', 'Hoàn thành các hoạt động bắt buộc để mở chủ đề tiếp theo, hoặc quay lại ôn khi cần.'],
 ]
 
 function PublicHeading({ tag, title, description, id }) {

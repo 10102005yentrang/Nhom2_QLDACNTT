@@ -3,7 +3,7 @@ import { Button, EmptyState, ProgressBar, TextArrow } from '../components'
 import { usePage } from '../page'
 import { useDemoSession } from '../session'
 import { AttemptList } from './history'
-import { activityPath, formatNumber, nextInLesson, unitName, unitPath, unitStatus } from './model'
+import { activityPath, formatPercent, nextInLesson, unitName, unitPath, unitStatus } from './model'
 import { PageState, PartState } from './page-state'
 import { UnitCard } from './unit-card'
 import { useApi } from './use-api'
@@ -37,7 +37,7 @@ export function LiveHome() {
       <ContinueCard resume={resume} units={units.data} />
       <section className="surface home-focus-card" aria-labelledby="program-title">
         <header className="home-card-heading"><span className="tile-icon tile-icon--green"><Target size={21} aria-hidden="true" /></span><h2 id="program-title">Tiến độ chung</h2></header>
-        <div className="home-resume-lesson"><h3>{formatNumber(program.percent)}%</h3><p>{program.done_activities}/{program.total_activities} hoạt động bắt buộc đã hoàn thành</p></div>
+        <div className="home-resume-lesson"><h3>{formatPercent(program.percent)}</h3><p>{program.done_activities}/{program.total_activities} hoạt động bắt buộc đã hoàn thành</p></div>
         <div className="home-focus-footer"><div className="home-focus-progress"><ProgressBar value={program.percent} label="Tiến độ chung" /></div>
           <Button to="/tien-do" variant="secondary">Xem tiến độ <ArrowRight size={17} aria-hidden="true" /></Button></div>
       </section>

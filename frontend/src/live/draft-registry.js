@@ -30,8 +30,8 @@ export async function flushDrafts() {
 
 const hasFailedDrafts = () => [...drafts.values()].some(({ draft }) => draft.saver.store.get().status === 'error')
 
-// Bỏ bài của mọi học sinh, trừ `keepStudentId`. Phải gọi khi đổi tài khoản trên cùng trang: bài
-// của em trước mà gửi tiếp thì sẽ ghi vào tài khoản của em sau.
+// Bỏ bài của mọi học sinh, trừ `keepStudentId`. Phải gọi khi đổi tài khoản trên cùng trang: máy chủ
+// không nhận bài của em trước nữa, và em sau không được thấy bài đó.
 export function forgetDrafts(keepStudentId) {
   for (const [key, { studentId, draft }] of drafts) {
     if (studentId === keepStudentId) continue

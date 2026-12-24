@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { api, setExpiredHandler } from './api'
+import { api, setCurrentStudent, setSessionLostHandler } from './api'
 import { demoAccount, demoPassword, validatePasswordChange } from './demo-auth'
 import { flushDrafts, forgetDrafts } from './live/draft-registry'
 
@@ -25,49 +25,73 @@ const toSession = student => ({ id: student.student_id, username: student.userna
 export function DemoSessionProvider({ children }) {
   // status: checking (đang hỏi máy chủ) | offline (chưa hỏi được) | ready.
   // reason, khi chưa có phiên: expired (hết phiên) | signedOut (tự đăng xuất).
+  // switched: trang tự chuyển sang tài khoản vừa đăng nhập ở tab khác; cần báo cho học sinh.
   const [state, setState] = useState(() => isSampleOpen()
     ? { status: 'ready', session: demoAccount } : { status: 'checking', session: null })
   const samplePassword = useRef(demoPassword)
   const { session, status } = state
 
-  useEffect(() => {
-    setExpiredHandler(() => setState(current => current.session?.server
-      ? { status: 'ready', session: null, reason: 'expired' } : current))
-    return () => setExpiredHandler(() => {})
+  // useLayoutEffect: phải xong trước khi các trang con gửi request đầu tiên trong useEffect của chúng.
+  const studentId = session?.server ? session.id : null
+  useLayoutEffect(() => setCurrentStudent(studentId), [studentId])
+
+  // Câu trả lời về trễ của em đã rời đi thì không đụng tới em đang học.
+  useLayoutEffect(() => {
+    setSessionLostHandler((code, sender) => setState(current => {
+      if (!current.session?.server || current.session.id !== sender) return current
+      return code === 'ACCOUNT_CHANGED' ? { status: 'checking', session: null, switched: true }
+        : { status: 'ready', session: null, reason: 'expired' }
+    }))
+    return () => setSessionLostHandler(() => {})
+  }, [])
+
+  const startServerSession = useCallback((student, { switched = false } = {}) => {
+    forgetDrafts(student.student_id)
+    rememberSample(false)
+    setState({ status: 'ready', session: toSession(student), switched })
   }, [])
 
   useEffect(() => {
     if (status !== 'checking') return
     // Học sinh có thể đã bấm dùng tài khoản mẫu trong lúc chờ: khi đó bỏ qua câu trả lời.
-    const settle = next => setState(current => current.status === 'checking' ? next : current)
+    const settle = next => setState(current => current.status === 'checking' ? { ...next, switched: current.switched } : current)
     api.get('/api/auth/me').then(
-      student => settle({ status: 'ready', session: toSession(student) }),
+      student => {
+        forgetDrafts(student.student_id)
+        settle({ status: 'ready', session: toSession(student) })
+      },
       error => settle({ status: error.status === 401 ? 'ready' : 'offline', session: null }),
     )
   }, [status])
 
-  const startServerSession = useCallback(student => {
-    forgetDrafts(student.student_id)
-    setState({ status: 'ready', session: toSession(student) })
-  }, [])
-
-  // Quay lại tab, hoặc bấm Back về trang trình duyệt còn giữ: phiên có thể đã hết, hoặc máy dùng
-  // chung đã đăng nhập tài khoản khác ở tab khác. Nghe ngay khi trang hiện để không lỡ lần quay lại nào.
+  // Quay lại tab hay cửa sổ, hoặc bấm Back về trang trình duyệt còn giữ: phiên có thể đã hết, hoặc máy
+  // dùng chung đã đăng nhập tài khoản khác ở tab khác. Nghe ngay khi trang hiện để không lỡ lần nào.
   useLayoutEffect(() => {
     if (!session?.server) return
-    const check = () => {
-      if (document.visibilityState !== 'visible') return
-      api.get('/api/auth/me').then(student => { if (student.student_id !== session.id) startServerSession(student) }, () => { /* 401 đã có setExpiredHandler; lỗi mạng thì giữ nguyên */ })
+    let asking = false // một lần quay lại thường phát cả hai sự kiện
+    let left = false
+    const check = async () => {
+      if (asking || document.visibilityState !== 'visible') return
+      asking = true
+      try {
+        const student = await api.get('/api/auth/me')
+        if (!left && student.student_id !== session.id) startServerSession(student, { switched: true })
+      } catch { /* hết phiên đã có setSessionLostHandler; lỗi mạng thì giữ nguyên */ }
+      asking = false
     }
     document.addEventListener('visibilitychange', check)
     window.addEventListener('pageshow', check)
+    window.addEventListener('focus', check)
     return () => {
+      left = true
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('pageshow', check)
+      window.removeEventListener('focus', check)
     }
   }, [session, startServerSession])
 
-  const recheck = useCallback(() => setState({ status: 'checking', session: null }), [])
+  const recheck = useCallback(() => setState(current => ({ status: 'checking', session: null, switched: current.switched })), [])
+  const closeSwitchedNotice = useCallback(() => setState(current => ({ ...current, switched: false })), [])
 
   function openSampleAccount() {
     samplePassword.current = demoPassword
@@ -95,7 +119,7 @@ export function DemoSessionProvider({ children }) {
   }
 
   return <SessionContext.Provider value={{
-    ...state, startServerSession, openSampleAccount, logout, recheck, changeSamplePassword,
+    ...state, startServerSession, openSampleAccount, logout, recheck, changeSamplePassword, closeSwitchedNotice,
   }}>{children}</SessionContext.Provider>
 }
 

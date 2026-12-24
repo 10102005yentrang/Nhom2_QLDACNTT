@@ -1,6 +1,6 @@
 import { ArrowRight, ClipboardList, Clock3, LockKeyhole } from 'lucide-react'
 import { Button, ProgressBar, StatusBadge, UnitCover } from '../components'
-import { coverOf, formatNumber, lockReason, unitName, unitPath, unitStatus } from './model'
+import { coverOf, formatPercent, lockReason, unitName, unitPath, unitStatus } from './model'
 
 export const comingSoon = 'Bài này chưa được phát hành.'
 
@@ -15,7 +15,7 @@ export function UnitCard({ unit, units }) {
       <div className="unit-meta"><span className="unit-number">{unitName(unit).toUpperCase()}</span><StatusBadge status={status === 'ready' ? 'open' : status} /></div>
       <h3 lang="en">{unit.title}</h3>
       {open ? <div className="unit-progress">
-        <div className="unit-progress-label"><span>{progress.done_activities}/{progress.total_activities} hoạt động bắt buộc</span><b>{formatNumber(progress.percent)}%</b></div>
+        <div className="unit-progress-label"><span>{progress.done_activities}/{progress.total_activities} hoạt động bắt buộc</span><b>{formatPercent(progress.percent)}</b></div>
         <ProgressBar label={`Tiến độ ${unitName(unit)}`} value={progress.percent} color={status === 'done' ? 'green' : 'blue'} />
       </div> : <p className="unit-access-note">{status === 'locked' ? lockReason(unit, units) : comingSoon}</p>}
       {open && <div className="catalog-card-actions">
