@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
-# Create database english6_trial in the running stack: self-written Unit 1, the given Unit
-# published where its media allows, and Unit 3 "coming soon". Run in repo root (Git Bash works).
+# Create database english6_trial in the running stack: the given Units and Reviews, published
+# where their media allow, and the self-written samples of the seed for the ones not given.
+# Run in repo root (Git Bash works). Give one or more pairs, then the Compose options, if any.
 #
-#   bash scripts/create-trial-db.sh [--reset] CONTENT.json SERVER_ONLY.json [compose options]
+#   bash scripts/create-trial-db.sh [--reset] CONTENT.json SERVER_ONLY.json [more pairs] [compose options]
 #   bash scripts/create-trial-db.sh /private/Content.json /private/ServerOnly.json -p english6-dot2
 #
-# Running it again with the same pair changes nothing. --reset drops english6_trial first, with
-# every trial account in it. Database english6 is never touched. Keep the pair outside the repo.
+# Running it again with the same pairs changes nothing. --reset drops english6_trial first, with
+# every trial account in it. Pictures and audio come from TRIAL_MEDIA_DIR (.env), if set: one
+# folder for all pairs. Database english6 is never touched. Keep the pairs outside the repo.
 set -Eeuo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash must not rewrite paths that belong to the containers.
 
-usage() { sed -n '5,6s/^#  *//p' "$0" >&2; exit 2; }
+usage() { sed -n '6,7s/^#  *//p' "$0" >&2; exit 2; }
 reset=0
 if [ "${1:-}" = --reset ]; then reset=1; shift; fi
-[ "$#" -ge 2 ] || usage
-content="$1"; server_only="$2"; shift 2
-for file in "$content" "$server_only"; do
+files=()
+while [[ "${1:-}" == *.json ]]; do files+=("$1"); shift; done
+[ "${#files[@]}" -ge 2 ] && [ "$((${#files[@]} % 2))" = 0 ] || usage
+for file in "${files[@]}"; do
   [ -f "$file" ] || { echo "FAIL: no such file: $file" >&2; exit 2; }
 done
 [ -f compose.trial.yaml ] || { echo 'FAIL: run this in the repo root' >&2; exit 2; }
@@ -49,16 +52,25 @@ run_file() {
   sql="$(for_trial "$1")" # Checked before anything reaches MySQL.
   root_sql >/dev/null <<<"$sql"
 }
+# importer CONTENT SERVER_ONLY [action]
 importer() {
+  local content="$1" server_only="$2"; shift 2
   compose run --rm -T --no-deps -e IMPORT_TRIAL_DB=YES \
     -v "$(host_path "$content"):/input/content.json:ro" \
     -v "$(host_path "$server_only"):/input/server_only.json:ro" \
-    content-import trial_import.py /input/content.json /input/server_only.json "$@" </dev/null
+    content-import trial_import.py /input/content.json /input/server_only.json --trial-media /trial-media "$@" </dev/null
 }
 
 compose up -d --wait db
 compose build --quiet content-import
-importer >/dev/null # Reject a bad pair before creating anything.
+units=()
+for ((i = 0; i < ${#files[@]}; i += 2)); do # Reject a bad pair before creating anything.
+  report="$(importer "${files[i]}" "${files[i + 1]}")"
+  unit="$(sed -n 's/.*"unit": "\([A-Z0-9-]*\)".*/\1/p' <<<"$report")"
+  [ -n "$unit" ] || { echo "FAIL: no Unit code for ${files[i]}" >&2; exit 1; }
+  [[ " ${units[*]-} " != *" $unit "* ]] || { echo "FAIL: Unit $unit is given twice" >&2; exit 2; }
+  units+=("$unit")
+done
 
 exists() { scalar "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = 'english6_trial'"; }
 # Must match MARKER_FILE and MARKER_SQL in trial_import.py.
@@ -87,17 +99,20 @@ if [ "$(exists)" = 0 ]; then
   # a database that was deleted never matches a new account: its owner has to sign in again.
   scalar "SET @sql = CONCAT('ALTER TABLE english6_trial.student AUTO_INCREMENT = ', UNIX_TIMESTAMP());
     PREPARE statement FROM @sql; EXECUTE statement"
-  # The sample Unit 2 uses the same codes as the real one. The database is new, so no student data.
-  root_sql <<'SQL'
+  # Samples use the same codes as the real Units. The database is new, so no student data.
+  codes="$(printf "'%s'," "${units[@]}")"; codes="(${codes%,})"
+  root_sql <<SQL
 USE english6_trial;
 START TRANSACTION;
 DELETE k FROM answer_key k JOIN question q USING (question_id) JOIN activity a USING (activity_id)
-  JOIN lesson l USING (lesson_id) JOIN unit u USING (unit_id) WHERE u.code = 'U02';
+  JOIN lesson l USING (lesson_id) JOIN unit u USING (unit_id) WHERE u.code IN $codes;
 DELETE q FROM question q JOIN activity a USING (activity_id) JOIN lesson l USING (lesson_id)
-  JOIN unit u USING (unit_id) WHERE u.code = 'U02';
-DELETE a FROM activity a JOIN lesson l USING (lesson_id) JOIN unit u USING (unit_id) WHERE u.code = 'U02';
-DELETE l FROM lesson l JOIN unit u USING (unit_id) WHERE u.code = 'U02';
-DELETE FROM unit WHERE code = 'U02';
+  JOIN unit u USING (unit_id) WHERE u.code IN $codes;
+DELETE a FROM activity a JOIN lesson l USING (lesson_id) JOIN unit u USING (unit_id) WHERE u.code IN $codes;
+DELETE v FROM vocabulary v JOIN unit u USING (unit_id) WHERE u.code IN $codes;
+DELETE c FROM can_do_item c JOIN unit u USING (unit_id) WHERE u.code IN $codes;
+DELETE l FROM lesson l JOIN unit u USING (unit_id) WHERE u.code IN $codes;
+DELETE FROM unit WHERE code IN $codes;
 COMMIT;
 SQL
   # In GRANT, \_ is a real underscore; a bare _ would match any character.
@@ -105,8 +120,9 @@ SQL
   scalar "GRANT ALL ON \`english6\\_trial\`.* TO '$db_user'@'%'"
 fi
 
-importer --apply-trial
-importer --publish-trial
+for action in --apply-trial --publish-trial; do
+  for ((i = 0; i < ${#files[@]}; i += 2)); do importer "${files[i]}" "${files[i + 1]}" "$action"; done
+done
 trap - EXIT
 
 scalar "SELECT CONCAT(u.code, ': ', IF(u.is_published, 'published', 'coming soon'), ', ',

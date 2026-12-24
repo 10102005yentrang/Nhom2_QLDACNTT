@@ -6,8 +6,10 @@ Nothing here changes verification_status or license_status.
 """
 import argparse
 import copy
+import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -51,8 +53,40 @@ def open_trial_db():
     return conn
 
 
+MEDIA_FILE = {'AUDIO': r'\.mp3', 'IMAGE': r'\.(png|jpg|webp)'}
+
+
+def read_trial_media(content, folder):
+    """Rows for the unapproved files listed in FOLDER/manifest.json: {media_code: {file, sha256, duration_sec}}.
+
+    The files are served by the local backend (TRIAL_MEDIA_DIR), never uploaded. license_status stays
+    PENDING, so these rows are not approved media. No manifest means no trial media; entries of
+    other Units are skipped.
+    """
+    root = Path(folder) if folder else None
+    if root is None or not (root / 'manifest.json').is_file():
+        return {}
+    manifest = json.loads((root / 'manifest.json').read_bytes(), object_pairs_hook=strict_pairs)
+    resources = {r['media_code']: r for r in content['resources']}
+    rows = {}
+    unit = content['unit']['code'] + '-'
+    for code, item in manifest.items():
+        if code not in resources and not code.startswith(unit):
+            continue  # one folder can hold the media of several Units
+        require(code in resources, 'trial media has an unknown media code')
+        kind = resources[code]['media_type']
+        name, seconds = item.get('file'), item.get('duration_sec')
+        require(isinstance(name, str) and re.fullmatch(re.escape(code) + MEDIA_FILE[kind], name), 'invalid trial media file name')
+        require((root / name).is_file() and hashlib.sha256((root / name).read_bytes()).hexdigest() == item.get('sha256'), 'trial media file missing or changed')
+        audio_ok = isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds > 0
+        require(audio_ok if kind == 'AUDIO' else seconds is None, 'invalid trial media duration')
+        if resources[code]['status'] != 'READY':
+            rows[code] = {**resources[code], 'url': f'/api/trial-media/{name}', 'public_id': f'trial/{code}', 'duration_sec': seconds}
+    return rows
+
+
 def trial_plan(plan):
-    """Plan without references to media that is not READY. Returns (plan, dropped image blocks)."""
+    """Plan without references to media that has no file yet. Returns (plan, dropped image blocks)."""
     plan = copy.deepcopy(plan)
     ready = {m['media_code'] for m in plan['media']}
     dropped = 0
@@ -159,12 +193,13 @@ def main():
     action.add_argument('--publish-trial', action='store_true', help='publish a pair that is already imported')
     parser.add_argument('--resource-review')
     parser.add_argument('--media-root')
+    parser.add_argument('--trial-media', help='folder with manifest.json and unapproved local files')
     args = parser.parse_args()
     try:
         content, private, digest = read_pair(args.content, args.server_only)
         review = json.loads(Path(args.resource_review).read_bytes(), object_pairs_hook=strict_pairs) if args.resource_review else None
-        plan = compile_pair(content, private, review, args.media_root)
-        report = {'status': 'PASS_DRY_RUN', 'unit': plan['unit']['code'], 'checksum': digest}
+        plan = compile_pair(content, private, review, args.media_root, read_trial_media(content, args.trial_media))
+        report = {'status': 'PASS_DRY_RUN', 'unit': plan['unit']['code'], 'checksum': digest, 'unapproved_media': sum(m['license_status'] != 'APPROVED' for m in plan['media'])}
         if args.apply_trial:
             report.update(status='PASS_TRIAL_IMPORT', **apply_trial(plan, digest))
         elif args.publish_trial:

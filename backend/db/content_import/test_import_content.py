@@ -107,7 +107,7 @@ class TestResourceContract(unittest.TestCase):
 class TestContract(unittest.TestCase):
     def test_four_codecs(self):
         c,p=fixture();plan=compile_pair(c,p);self.assertTrue(plan['fixture_eligible']);self.assertEqual(plan['stats']['questions'],4);self.assertEqual(plan['stats']['self_items'],1)
-        values=[v[0] for v in plan['answers'].values()];self.assertEqual([a['accepted_value'] for a in values],['A','café','["A","B"]','{"F01":"á","F02":"b"}']);self.assertEqual([a['match_rule'] for a in values],['EXACT','NORMALIZED','EXACT','EXACT']);self.assertEqual(c['questions'][0]['row']['options_json'].get('grading_codec'),None)
+        values=[v[0] for v in plan['answers'].values()];self.assertEqual([a['accepted_value'] for a in values],['A','CAFÉ','["A","B"]','{"F01":"Á","F02":"B"}']);self.assertEqual([a['match_rule'] for a in values],['EXACT','NORMALIZED','EXACT','EXACT']);self.assertEqual(c['questions'][0]['row']['options_json'].get('grading_codec'),None)
         self.assertEqual(encode('NORMALIZED_TEXT','  CAFE\u0301  ',{'type':'TEXT','max_length':100})[0],'café')
     def test_duplicate_set(self):
         c,p=fixture();p['answers'][2]['source_value']=['A','A'];self.assertRaises(Invalid,compile_pair,c,p)
@@ -125,6 +125,14 @@ class TestContract(unittest.TestCase):
         c,p=fixture();c['dataset_id']=p['dataset_id']='real-data';plan=compile_pair(c,p);self.assertFalse(plan['fixture_eligible']);self.assertRaises(Invalid,apply_fixture,plan,'0'*64)
     def test_disabled_variant(self):
         c,p=fixture();v=copy.deepcopy(p['answers'][0]);v.update(enabled=False,is_primary=False,source_value='B',accepted_value='B',review_status='PENDING');p['answers'].append(v);plan=compile_pair(c,p);self.assertEqual(plan['stats']['disabled_answers'],1);self.assertEqual(plan['stats']['enabled_answers'],4)
+
+    def test_team_variant(self):
+        def pair(**changes):
+            c,p=fixture();v=copy.deepcopy(p['answers'][1]);v.update(is_primary=False,source_value='Tea  room',accepted_value='Tea  room',review_status='TEAM_VARIANT');v.update(changes);p['answers'].append(v);return c,p
+        plan=compile_pair(*pair());self.assertEqual([a['accepted_value'] for a in plan['answers']['DEV-TEST-GS-A01-Q02']],['CAFÉ','Tea room'])
+        for changes in (dict(review_status='PENDING'),dict(source_value='café',accepted_value='café'),dict(is_primary=True)):
+            with self.subTest(changes=changes):self.assertRaises(Invalid,compile_pair,*pair(**changes))
+        c,p=fixture();p['answers'][1]['review_status']='TEAM_VARIANT';self.assertRaises(Invalid,compile_pair,c,p)
 
 @unittest.skipUnless(os.environ.get('RUN_MYSQL_TEST')=='1','requires disposable MySQL')
 class TestMySQL(unittest.TestCase):

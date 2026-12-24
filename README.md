@@ -86,7 +86,7 @@ Source được mount cho dev; khi thay package.json/lockfile hay Dockerfile c�
 Học liệu thật chưa được duyệt nội dung và quyền sử dụng nên không nằm trong repo và **không được dùng cho bản công khai**. Thành viên có cặp file riêng có thể xem thử bằng database `english6_trial`, tách khỏi `english6`:
 
 ```bash
-bash scripts/create-trial-db.sh /duong/dan/Content.json /duong/dan/ServerOnly.json
+bash scripts/create-trial-db.sh /duong/dan/Content.json /duong/dan/ServerOnly.json   # hình, audio: đặt TRIAL_MEDIA_DIR trong .env
 docker compose -f compose.yaml -f compose.trial.yaml up -d --wait   # backend dùng english6_trial
 docker compose up -d --wait                                         # quay lại english6
 ```

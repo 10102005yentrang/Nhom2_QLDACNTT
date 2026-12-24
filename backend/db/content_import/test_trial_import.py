@@ -4,7 +4,7 @@ Phần cần MySQL chạy khi có đủ RUN_MYSQL_TRIAL_TEST=1, IMPORT_DISPOSABL
 DB_USER, DB_PASSWORD trỏ tới MySQL dùng một lần đã có database english6_trial (nạp từ schema.sql).
 Test xóa dữ liệu trong english6_trial, nên từ chối chạy nếu thấy Unit không phải DEV-.
 """
-import contextlib, copy, io, json, os, tempfile, unittest
+import contextlib, copy, hashlib, io, json, os, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
@@ -172,6 +172,47 @@ class TestTrialPlan(unittest.TestCase):
         plan['required_blocked'] = {a['row']['code']: ['DEV-IMG01'] for a in plan['activities']}
         with mock.patch.object(trial_import, 'open_db', side_effect=AssertionError('không được mở kết nối')):
             with self.assertRaisesRegex(Invalid, 'no activity can be published'): trial_import.publish_trial(plan, '0' * 64)
+
+
+class TestTrialMedia(unittest.TestCase):
+    """Hình, audio chưa duyệt lấy từ thư mục riêng."""
+    def plan(self, change=lambda item: None, name='DEV-IMG01.png', only=('DEV-IMG01', 'DEV-IMG02')):
+        content, private = trial_pair()
+        with tempfile.TemporaryDirectory() as folder:
+            manifest = {}
+            for r in content['resources']:
+                if r['media_code'] in only:
+                    file = r['media_code'] + '.png'
+                    Path(folder, file).write_bytes(b'synthetic')
+                    manifest[r['media_code']] = {'file': file, 'sha256': hashlib.sha256(b'synthetic').hexdigest(), 'duration_sec': None}
+            change(manifest)
+            Path(folder, 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+            return compile_pair(content, private, trial_media=trial_import.read_trial_media(content, folder))
+
+    def test_opens_held_activities_without_approving_media(self):
+        plan = self.plan()
+        self.assertEqual(trial_import.held_activities(plan), {})
+        self.assertFalse(plan['fixture_eligible'])
+        for m in plan['media']:
+            self.assertEqual((m['license_status'], m['url'], m['public_id']),
+                             ('PENDING', f"/api/trial-media/{m['media_code']}.png", f"trial/{m['media_code']}"))
+
+    def test_only_the_files_present(self):
+        plan = self.plan(only=('DEV-IMG02',))
+        self.assertIn(A01, trial_import.held_activities(plan))
+        self.assertEqual([m['media_code'] for m in plan['media']], ['DEV-IMG02'])
+
+    def test_no_folder_or_manifest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for value in (None, folder, folder + '/none'):
+                self.assertEqual(trial_import.read_trial_media(trial_pair()[0], value), {})
+
+    def test_bad_manifest(self):
+        def edit(**values): return lambda m: m['DEV-IMG01'].update(values)
+        for change in (edit(sha256='0' * 64), edit(file='../DEV-IMG01.png'), edit(file='DEV-IMG02.png'), edit(file='DEV-IMG01.svg'),
+                       edit(duration_sec=3), lambda m: m.update({'DEV-TEST-IMG09': m['DEV-IMG01']})):
+            with self.assertRaises(Invalid):
+                self.plan(change)
 
 
 class TestTrialMessages(unittest.TestCase):

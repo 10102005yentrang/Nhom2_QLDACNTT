@@ -45,20 +45,27 @@ def encode(rule,value,inp):
     fields=unique(inp.get('fields',[]),'id');require(isinstance(value,dict) and set(fields)==set(value) and fields,'wrong field set')
     return canonical({k:norm(v) for k,v in value.items()}),'EXACT'
 
+def display_form(rule,value):
+    """Answer text as the student will see it; the backend ignores letter case when it compares."""
+    tidy=lambda x:' '.join(unicodedata.normalize('NFC',x).split())
+    if rule=='NORMALIZED_TEXT':return tidy(value)
+    return canonical({k:tidy(v) for k,v in value.items()})
+
 def validate_schema(data,name):
     validator=Draft202012Validator(json.loads((HERE/name).read_text(encoding='utf-8')))
     # Avoid printing offending value (might be a key or private text).
     errors=list(validator.iter_errors(data));require(not errors,f'schema rejected: {name}')
 
 def assert_no_private(node):
-    forbidden={'answers','answer_keys','accepted_value','variants','internal_script','self_references','model','media_internal','source_value'}
+    forbidden={'answers','answer_keys','accepted_value','variants','internal_script','self_references','self_samples','model','media_internal','source_value'}
     if isinstance(node,dict):
         require(not (set(node)&forbidden),'private field inside content');
         for v in node.values():assert_no_private(v)
     elif isinstance(node,list):
         for v in node:assert_no_private(v)
 
-def compile_pair(c,p,review=None,media_root=None):
+def compile_pair(c,p,review=None,media_root=None,trial_media=None):
+    """trial_media: {media_code: row} of unapproved local files; only trial_import.py passes it."""
     validate_schema(c,'mysql-staging-content.schema.json');validate_schema(p,'mysql-staging-server-only.schema.json');c=copy.deepcopy(c);p=copy.deepcopy(p)
     require(c['dataset_id']==p['dataset_id'],'dataset mismatch');assert_no_private(c)
     unit=copy.deepcopy(c['unit']);code(unit['code']);require(unit['sort_order']>0,'invalid unit order')
@@ -73,21 +80,26 @@ def compile_pair(c,p,review=None,media_root=None):
             pair=(x[fk],x['sort_order']);require(pair not in seen and x[fk] in parents,'parent/order conflict');seen.add(pair)
     media_internal=unique(p['media_internal'],'media_code'); require(set(media_internal)==set(resources),'resource metadata mismatch')
     links=validate_links(c,resources,acts,questions,require)
-    ready=ready_media(c,require,review,media_root);missing=sorted(set(resources)-set(ready))
+    approved=ready_media(c,require,review,media_root);ready={**(trial_media or {}),**approved};require(set(ready)<=set(resources),'unknown trial media');missing=sorted(set(resources)-set(ready))
     qa=defaultdict(list)
     for x in questions.values():qa[x['activity_code']].append(x)
-    grouped=defaultdict(list);enabled=0
+    grouped=defaultdict(list);seen_values=defaultdict(set);enabled=0
     for a in p['answers']:
         q=questions.get(a['question_code']);require(q is not None,'orphan answer')
         if not a['enabled']:require(not a['is_primary'],'disabled primary');continue
         inp=q['options_json']['input'];rule=a['source_match_rule'];require(rule==qmap[q['code']]['source_match_rule'],'answer codec mismatch')
         value,match=encode(rule,a['source_value'],inp)
-        require(a['review_status'] in ('SGV_KEY','DEV_FIXTURE'),'enabled unverified key')
+        require(a['review_status'] in ('SGV_KEY','DEV_FIXTURE') or (a['review_status']=='TEAM_VARIANT' and not a['is_primary']),'enabled unverified key')
         q['options_json']['grading_codec']=rule
         row={'accepted_value':value,'match_rule':match,'is_primary':a['is_primary'],'source_ref':a['source_ref']}
-        require(all(old['accepted_value']!=value for old in grouped[q['code']]),'duplicate canonical answer');grouped[q['code']].append(row);enabled+=1
+        require(value not in seen_values[q['code']],'duplicate canonical answer');seen_values[q['code']].add(value)
+        if rule in ('NORMALIZED_TEXT','NORMALIZED_FIELDS'):row['accepted_value']=display_form(rule,a['source_value'])
+        grouped[q['code']].append(row);enabled+=1
     require(set(grouped)==set(questions),'missing enabled key')
     for q,keys in grouped.items():require(sum(k['is_primary'] for k in keys)==1,'wrong primary count')
+    samples=defaultdict(dict)
+    for x in p['self_references']:
+        require(isinstance(x.get('model'),str) and x['model'].strip() and x['item_code'] not in samples[x['activity_code']],'empty/duplicate SELF model');samples[x['activity_code']][x['item_code']]=x['model']
     self_codes=set(); required_blocked={};activity_rows=[]
     for ac,a in acts.items():
         data=copy.deepcopy(a);meta=amap[ac];mode=a['grading_mode'];cj=data['content_json'];items=cj.get('self_items',[])
@@ -95,10 +107,14 @@ def compile_pair(c,p,review=None,media_root=None):
         if mode=='AUTO':require(qa[ac] and not items and a['max_score']==sum(q['points'] for q in qa[ac]),'invalid AUTO weights/shape')
         else:require(not qa[ac] and a['max_score'] is None,'non-AUTO has points/questions')
         require(mode=='SELF' or not items,'unexpected SELF items')
+        # Shown only after the student confirms; the backend never copies this key into activity content.
+        shown=[{'item_code':i['code'],'text':samples[ac][i['code']]} for i in items if i['code'] in samples[ac]]
+        require(len(shown)==len(samples[ac]),'orphan SELF model')
+        if shown:cj['self_samples']=shown
         refs=links[ac]
-        unresolved={rid for rid,r in refs.items() if r['required'] and rid not in ready}
+        unresolved={rid for rid,r in refs.items() if r['required'] and rid not in approved}
         require(set(meta['missing_required_media'])==unresolved and len(meta['missing_required_media'])==len(unresolved),'stale activity resource blockers')
-        if unresolved:required_blocked[ac]=sorted(unresolved)
+        if unresolved-set(ready):required_blocked[ac]=sorted(unresolved-set(ready))
         maps=[{**r,'media_code':rid} for rid,r in refs.items() if rid in ready]
         activity_rows.append({'row':data,'resolved_resources':maps})
         for b in cj['blocks']:
@@ -110,7 +126,7 @@ def compile_pair(c,p,review=None,media_root=None):
     require(len({x['sort_order'] for x in c['can_do_items']})==len(c['can_do_items']),'duplicate Can Do order')
     require(len({(x['word'].casefold(),(x['part_of_speech'] or '').casefold()) for x in c['vocabulary']})==len(c['vocabulary']),'duplicate vocabulary natural key')
     stats={'lessons':len(lessons),'activities':len(acts),'questions':len(questions),'enabled_answers':enabled,'disabled_answers':len(p['answers'])-enabled,'codecs':dict(Counter(x['source_match_rule'] for x in c['questions'])),'resources':len(resources),'ready_resources':len(ready),'missing_resources':len(missing),'required_media_blocked_activities':len(required_blocked),'resource_links':sum(len(x) for x in links.values()),'required_resources':len({rid for x in links.values() for rid,r in x.items() if r['required']} | {v['audio_code'] for v in c['vocabulary'] if v.get('audio_code')}),'question_media_links':sum('pending_media_code' in q['options_json'] for q in questions.values()),'self_items':len(self_codes),'can_do':len(c['can_do_items']),'vocabulary':len(c['vocabulary'])}
-    fixture=c['dataset_id'].startswith('dev-fixture-') and unit['code'].startswith('DEV-') and all(a['review_status']=='DEV_FIXTURE' and a['source_ref']=='DEV_FIXTURE' for a in p['answers']) and bool(p['sources']) and all(x.get('source_ref')=='DEV_FIXTURE' for x in p['sources']) and all(x['content_json']['source_ref']['book']=='DEV_FIXTURE' for x in acts.values()) and all(x['options_json']['source_ref']['book']=='DEV_FIXTURE' for x in questions.values()) and not required_blocked and not missing
+    fixture=c['dataset_id'].startswith('dev-fixture-') and unit['code'].startswith('DEV-') and all(a['review_status']=='DEV_FIXTURE' and a['source_ref']=='DEV_FIXTURE' for a in p['answers']) and bool(p['sources']) and all(x.get('source_ref')=='DEV_FIXTURE' for x in p['sources']) and all(x['content_json']['source_ref']['book']=='DEV_FIXTURE' for x in acts.values()) and all(x['options_json']['source_ref']['book']=='DEV_FIXTURE' for x in questions.values()) and not required_blocked and not missing and not trial_media
     plan={'unit':unit,'lessons':list(lessons.values()),'activities':activity_rows,'questions':list(questions.values()),'answers':dict(grouped),'media':list(ready.values()),'vocabulary':c['vocabulary'],'can_do':c['can_do_items'],'fixture_eligible':fixture,'required_blocked':required_blocked,'stats':stats}
     return plan
 

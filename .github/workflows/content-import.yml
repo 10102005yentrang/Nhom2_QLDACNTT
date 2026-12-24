@@ -73,7 +73,7 @@ jobs:
           import json
           from test_import_content import image_fixture
           content, private = image_fixture()
-          content["unit"].update(number=2, sort_order=2)
+          content["unit"].update(number=9, sort_order=9) # Free place: the samples of the seed stay.
           print(json.dumps([content, private]))' > /tmp/pair.json
           jq '.[0]' /tmp/pair.json > /tmp/content.json
           jq '.[1]' /tmp/pair.json > /tmp/server_only.json

@@ -8,6 +8,9 @@ services:
       DB_NAME: english6_trial
       # Student ids differ between the two databases, so their login cookies must not be shared.
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (see .env.example)}-trial
+      TRIAL_MEDIA_DIR: /trial-media
+    volumes:
+      - ${TRIAL_MEDIA_DIR:-trial_media}:/trial-media:ro
   content-import:
     profiles: [tools]
     build: ./backend/db/content_import
@@ -20,3 +23,6 @@ services:
       TZ: UTC
     volumes:
       - ./backend/db/content_import:/import:ro
+      - ${TRIAL_MEDIA_DIR:-trial_media}:/trial-media:ro
+volumes:
+  trial_media: # Stays empty; used only when TRIAL_MEDIA_DIR is not set.

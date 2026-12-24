@@ -24,7 +24,7 @@ Next gate: source/media/rights review and approval manifest design, then server-
 
 `english6_trial` lets the team try staged content that is **not approved yet**. Never use it, its dump or `compose.trial.yaml` for a public deployment: media rights and content review are still PENDING. Nothing here sets VERIFIED, APPROVED or READY.
 
-From the repo root, with the pair kept outside the repo (Git Bash works; no Python needed):
+From the repo root, with the pairs kept outside the repo (Git Bash works; no Python needed):
 
 ```bash
 bash scripts/create-trial-db.sh /private/Unit02_MySQL_Staging_Content.json /private/Unit02_MySQL_Staging_ServerOnly.json
@@ -32,7 +32,9 @@ docker compose -f compose.yaml -f compose.trial.yaml up -d --wait   # backend us
 docker compose up -d --wait                                         # back to english6
 ```
 
-Add Compose options such as `-p my-project` after the two files, and use the same options in the other commands. The script creates the database from `schema.sql`, loads the self-written `[THỬ]` Unit 1 and the "coming soon" Unit 3 from the dev seeds, imports the pair, then publishes it. Running it again with the same pair changes nothing. If the pair changed, run it with `--reset` as the first argument: this deletes `english6_trial` with all its trial accounts, and browsers that were signed in have to register again: student ids of the new database start at the creation time, so an old login cookie never opens a new account. The database `english6` is never changed.
+Several Units and Reviews can be given at once: list their pairs one after another (`U01_Content.json U01_ServerOnly.json U02_Content.json ...`). Add Compose options such as `-p my-project` after the files, and use the same options in the other commands. The script creates the database from `schema.sql`, loads the self-written `[THỬ]` samples of the dev seeds except those of the given Units, imports the pairs, then publishes them. Running it again with the same pairs changes nothing. If a pair changed, or one was added, run it with `--reset` as the first argument: this deletes `english6_trial` with all its trial accounts, and browsers that were signed in have to register again: student ids of the new database start at the creation time, so an old login cookie never opens a new account. The database `english6` is never changed.
+
+Pictures and audio that are not approved yet can be tried too: set `TRIAL_MEDIA_DIR` in `.env` to a private folder that holds the files of every Unit and one `manifest.json` (`{"U02-IMG-01": {"file": "U02-IMG-01.png", "sha256": "...", "duration_sec": null}}`), then run the script with `--reset`. The local backend serves them at `/api/trial-media`, only with `english6_trial`. They are stored as `PENDING`; this does not approve or upload anything.
 
 `trial_import.py CONTENT SERVER_ONLY` alone is an offline dry-run that lists the activities that would be held. `--apply-trial` imports, `--publish-trial` publishes. Both refuse to run unless all of these hold, checked in this order:
 
