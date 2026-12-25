@@ -42,7 +42,7 @@ const skills = {
 export function activityKind({ skill, grading_mode: mode, activity_type: type }) {
   const kind = mode === 'AUTO' ? 'Bài tập có chấm điểm'
     : mode === 'NONE' ? 'Bài học'
-      : type === 'PROJECT' ? 'Dự án' : type === 'FREE_TEXT' ? 'Bài viết tự đánh giá' : 'Tự luyện'
+      : type === 'PROJECT' ? 'Dự án' : type === 'FREE_TEXT' && skill !== 'SPEAKING' ? 'Bài viết tự đánh giá' : 'Tự luyện'
   return [skills[skill], kind].filter(Boolean).join(' · ')
 }
 

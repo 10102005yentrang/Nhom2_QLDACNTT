@@ -17,7 +17,7 @@ export function QuestionList({ activity, answers, onChange, disabled }) {
   }
   const typed = questions.some(({ input }) => input.type === 'TEXT' || input.type === 'MULTI_FIELD')
   return <>
-    {typed && <p className="exercise-hint">Em không cần gõ dấu chấm ở cuối. Máy bỏ qua chữ hoa, dấu chấm và a/an/the gõ thừa, nhưng sai chính tả thì chưa đúng.</p>}
+    {typed && <p className="exercise-hint">Em không cần gõ dấu chấm ở cuối. Máy bỏ qua chữ hoa, dấu chấm và a/an/the gõ thừa (trừ câu luyện mạo từ, some/any, so sánh hơn hoặc sở hữu). Gõ thiếu a/an/the hoặc sai chính tả thì chưa đúng.</p>}
     <ol className="live-questions">{questions.map((question, index) =>
     <li key={question.question_id} id={`cau-${question.question_id}`} tabIndex={-1}>
       <Question question={question} number={index + 1} value={answers[question.question_id] ?? null} disabled={disabled}
@@ -75,9 +75,14 @@ function BlankQuestion({ question, number, value, disabled, promptId, onChange }
     return question.prompt.includes('\n') && before.length <= 2 && pieces[index + 1].split('\n')[0].trim().length <= 1
   }
   const styleOf = (field, index) => !inline ? undefined : alone(index) ? { width: 'calc(100% - 3.2em)' } : widthOf(textOf(field))
-  const box = (field, index) => <input type="text" lang="en" value={textOf(field)} disabled={disabled} maxLength={1000}
-    onChange={event => change(field, event.target.value)} aria-label={['Câu', number, field.label && `ô ${field.label}`].filter(Boolean).join(' ')}
-    aria-describedby={promptId} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} style={styleOf(field, index)} />
+  const box = (field, index) => {
+    // Chỗ viết cả câu thì xuống dòng khi chữ dài, để em đọc lại được hết câu.
+    const long = single && (!inline || alone(index))
+    const Box = long ? 'textarea' : 'input'
+    return <Box {...(long ? { rows: Math.max(1, Math.ceil(textOf(field).length / 34)) } : { type: 'text' })} lang="en" value={textOf(field)} disabled={disabled} maxLength={1000}
+      onChange={event => change(field, event.target.value.replace(/\n/g, ' '))} aria-label={['Câu', number, field.label && `ô ${field.label}`].filter(Boolean).join(' ')}
+      aria-describedby={promptId} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} style={styleOf(field, index)} />
+  }
 
   if (inline) return <p className="question-prompt live-blank-line" id={promptId} lang="en">
     {pieces.map((piece, index) => {

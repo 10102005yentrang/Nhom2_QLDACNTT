@@ -11,10 +11,14 @@ import { useStore } from './store'
 const TEXT_LIMIT = 5000
 const countWords = text => text.split(/\s+/).filter(Boolean).length
 
-// Số từ đề bài yêu cầu, ví dụ "Write 30-40 words". Chỉ để nhắc, không chặn nộp bài.
+// Số từ đề bài yêu cầu: "30-40 words", hoặc "about 50 words" (thiếu quá một phần năm mới nhắc là còn ít).
+// Chỉ để nhắc, không chặn nộp bài.
 function wordGoal({ instruction, content }) {
-  const match = /(\d+)\s*[-–]\s*(\d+)\s+words/i.exec([instruction, ...content.self_items.map(item => item.prompt)].join(' '))
-  return match && { min: Number(match[1]), max: Number(match[2]) }
+  const text = [instruction, ...content.self_items.map(item => item.prompt)].join(' ')
+  const range = /(\d+)\s*[-–]\s*(\d+)\s+words/i.exec(text)
+  if (range) return { min: Number(range[1]), label: `${range[1]}–${range[2]}` }
+  const about = /about\s+(\d+)\s+words/i.exec(text)
+  return about && { min: about[1] * .8, label: `khoảng ${about[1]}` }
 }
 
 const wording = {
@@ -72,7 +76,7 @@ export function SelfActivity({ activity, onOutcome, nextLink, milestone }) {
       <textarea id={editorId} ref={editor} value={text} rows={requiresText ? 8 : 4} maxLength={TEXT_LIMIT} lang="en" spellCheck={false}
         placeholder={words.placeholder} readOnly={confirming} aria-invalid={failure && !text.trim() ? true : undefined}
         onChange={event => { draft.write(event.target.value); setFailure('') }} />
-      <div className="live-editor-meta"><span>{requiresText ? `Em đã viết ${wordCount} từ` : `${wordCount} từ`}{goal && <span className={wordCount < goal.min ? 'live-missing' : undefined}> · Đề bài cần {goal.min}–{goal.max} từ</span>}{text.length > TEXT_LIMIT - 500 && ` · còn ${TEXT_LIMIT - text.length} ký tự`}</span>
+      <div className="live-editor-meta"><span>{requiresText ? `Em đã viết ${wordCount} từ` : `${wordCount} từ`}{goal && <span className={wordCount < goal.min ? 'live-missing' : undefined}> · Đề bài cần {goal.label} từ</span>}{text.length > TEXT_LIMIT - 500 && ` · còn ${TEXT_LIMIT - text.length} ký tự`}</span>
         <SaveStatus saver={draft.saver} idleText={saved ? 'Bài đã lưu' : 'Bài sẽ tự lưu khi em viết'} /></div>
     </div>
     {failure && <Alert type="error">{failure}</Alert>}

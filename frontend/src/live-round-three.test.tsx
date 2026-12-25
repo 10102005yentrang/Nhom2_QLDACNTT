@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/react'
 import { ids, livePage, liveServer, openActivity, pageText, press, type, wait } from './live.test.helper'
-import { isLooseMatch } from './live/answer-value'
+import { isLooseMatch, toServerValue } from './live/answer-value'
+import { activityKind } from './live/model'
 import { wordTypeName } from './live/vocabulary'
 
 livePage()
@@ -70,6 +71,8 @@ describe('bài dễ làm trên điện thoại', () => {
     await openActivity(ids.typing, 'Fill in the gaps.')
     const alone = await screen.findByRole('textbox', { name: 'Câu 1' }, wait)
     expect(alone.style.width).toContain('100%')
+    type(alone, 'If we use the car all the time,\nwe will make the air dirty.')
+    expect([alone.tagName, (alone as HTMLTextAreaElement).value]).toEqual(['TEXTAREA', 'If we use the car all the time, we will make the air dirty.'])
   })
 
   it('danh sách có số sẵn thì không thêm dấu chấm đầu dòng', async () => {
@@ -103,4 +106,46 @@ it.each([
   await openActivity(ids.writing, 'Write about your kite.')
   const item = await screen.findByText(prompts[0], {}, wait)
   expect(item.parentElement!.className.includes('live-list--numbered')).toBe(numbered)
+})
+
+it.each([
+  ['Write 40-50 words about your kite.', '30', 'Đề bài cần 40–50 từ', true],
+  ['Write about 50 words about your kite.', '30', 'Đề bài cần khoảng 50 từ', true],
+  ['Write about 50 words about your kite.', '45', 'Đề bài cần khoảng 50 từ', false],
+])('nhắc số từ của đề "%s" khi đã viết %s từ', async (instruction, count, label, short) => {
+  liveServer({ change: (data: any) => { data.activities.find((item: any) => item.activity_id === ids.writing).instruction = instruction } })
+  await openActivity(ids.writing, instruction)
+  type(await screen.findByRole('textbox', {}, wait), Array(Number(count)).fill('kite').join(' '))
+  const hint = await screen.findByText(new RegExp(label), {}, wait)
+  expect(hint.className === 'live-missing').toBe(short)
+})
+
+it('các hình liền nhau xếp chung một hàng; hàng ngay trước hội thoại được thu nhỏ', async () => {
+  const image = (id: number) => ({ type: 'IMAGE', media_id: id, caption: `Hình ${id}` })
+  const text = { type: 'TEXT', text: 'Look at them.' }
+  const talk = { type: 'DIALOGUE', lines: [{ speaker: 'Bao', text: 'Hello!' }] }
+  liveServer({ change: (data: any) => {
+    const activity = data.activities.find((item: any) => item.activity_id === ids.reading)
+    activity.media = [1, 2, 3, 4, 5, 6].map(id => ({ media_id: id, media_type: 'IMAGE', url: `/media/${id}.png` }))
+    activity.content.blocks = [image(1), image(2), talk, image(3), image(4), text, image(5), text, { type: 'CONTEXT_REF', blocks: [image(6), talk] }]
+  } })
+  await openActivity(ids.reading, 'Listen and read.')
+  await screen.findByAltText('Hình 1', {}, wait)
+  const row = (id: number) => screen.getByAltText(`Hình ${id}`).closest('.live-images')
+  expect(row(1)!.className).toContain('live-images--talk')
+  expect(row(2)).toBe(row(1))
+  expect(row(4)).toBe(row(3))
+  expect(row(3)!.className).toBe('live-images')
+  expect(row(5)).toBeNull()
+  expect(row(6)!.className).toContain('live-images--talk')
+})
+
+it('nhãn của bài nói có ô gõ không gọi là bài viết', () => {
+  const label = (skill: string) => activityKind({ skill, grading_mode: 'SELF', activity_type: 'FREE_TEXT' })
+  expect(label('SPEAKING')).toBe('Nói · Tự luyện')
+  expect(label('WRITING')).toBe('Viết · Bài viết tự đánh giá')
+})
+
+it.each(['didn’t', 'didn´t', 'didn`t'])('gửi %s lên máy chủ với nháy thẳng', value => {
+  expect(toServerValue({ input: { type: 'TEXT' } }, value)).toBe("didn't")
 })

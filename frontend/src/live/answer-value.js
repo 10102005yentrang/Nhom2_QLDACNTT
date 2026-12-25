@@ -1,7 +1,7 @@
 // Giá trị câu trả lời theo input.type (contract mục 4).
 const isBlank = text => !text || text.trim() === ''
-// Điện thoại tự gõ nháy cong, còn đáp án dùng nháy thẳng.
-const straighten = text => text.replace(/[‘’ʼ′]/g, "'")
+// Điện thoại tự gõ nháy cong, bàn phím tiếng Việt dễ gõ dấu sắc thay nháy; đáp án dùng nháy thẳng.
+const straighten = text => text.replace(/[‘’ʼ′´`]/g, "'")
 
 export function isAnswered({ input }, value) {
   if (value === null || value === undefined) return false

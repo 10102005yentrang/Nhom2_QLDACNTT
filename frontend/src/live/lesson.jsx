@@ -90,7 +90,7 @@ function LessonDetail({ unit, units, lesson: request, siblings, crumbs }) {
   // Bài tự đánh dấu, bài đọc khi xong đã có nút sang Unit ở cuối bài: thanh chuyển hoạt động ngay dưới không lặp lại.
   const nextIsShown = (openedUnit || !(after || nextLesson)) && activity?.status === 'DONE' && activity.grading_mode !== 'AUTO'
   return <div className="lesson-detail live-page">
-    <PageIntro kicker={`${unitName(unit).toUpperCase()} · ${unit.title}`} title={<span lang="en">{lesson.title}</span>}
+    <PageIntro kicker={`${unitName(unit).toUpperCase()}${unit.title === unitName(unit) ? '' : ` · ${unit.title}`}`} title={<span lang="en">{lesson.title}</span>}
       description={`Bài học ${lessonIndex + 1}/${siblings.length}`} action={!optional && <StatusBadge status={progressStatus(lesson.progress.status)} />} />
     <div className="lesson-detail-layout">
       <div className="lesson-detail-main">

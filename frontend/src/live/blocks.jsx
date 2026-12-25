@@ -1,10 +1,28 @@
+import { Fragment } from 'react'
 import { BookOpen, Lightbulb, MessageCircle } from 'lucide-react'
 import { LiveAudio, LiveImage } from './media'
 
 // Vẽ các khối nội dung của API 8. Loại khối lạ vẫn hiện phần chữ, không làm vỡ trang.
 export function Blocks({ blocks, media }) {
   const mediaById = new Map(media.map(item => [item.media_id, item]))
-  return blocks.map((block, index) => <Block key={index} block={block} mediaById={mediaById} />)
+  return <BlockList blocks={blocks} mediaById={mediaById} />
+}
+
+// Các hình liền nhau xếp cạnh nhau. Hình nhân vật đứng ngay trước hội thoại thì thu nhỏ để thấy hội thoại;
+// hình khác không bị giới hạn chiều cao như vậy, vì học sinh có thể phải nhìn hình để trả lời.
+function BlockList({ blocks, mediaById }) {
+  const groups = []
+  for (const block of blocks) {
+    if (block.type === 'IMAGE' && groups.at(-1)?.[0].type === 'IMAGE') groups.at(-1).push(block)
+    else groups.push([block])
+  }
+  return groups.map((group, index) => {
+    const items = group.map((block, position) => <Block key={position} block={block} mediaById={mediaById} />)
+    const beforeTalk = group[0].type === 'IMAGE' && groups[index + 1]?.[0].type === 'DIALOGUE'
+    return beforeTalk || group.length > 1
+      ? <div key={index} className={`live-images${beforeTalk ? ' live-images--talk' : ''}`}>{items}</div>
+      : <Fragment key={index}>{items}</Fragment>
+  })
 }
 
 function Title({ children }) {
@@ -49,7 +67,7 @@ function Block({ block, mediaById }) {
       return <details className="live-context" open>
         <summary><BookOpen size={18} aria-hidden="true" /> Đọc lại bài trước (không phải làm lại)</summary>
         {block.title && <p className="live-context-title" lang="en">{block.title}</p>}
-        <div className="activity-content">{(Array.isArray(block.blocks) ? block.blocks : []).map((item, index) => <Block key={index} block={item} mediaById={mediaById} />)}</div>
+        <div className="activity-content"><BlockList blocks={Array.isArray(block.blocks) ? block.blocks : []} mediaById={mediaById} /></div>
       </details>
     default: {
       const media = mediaById.get(block.media_id)
