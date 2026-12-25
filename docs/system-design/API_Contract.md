@@ -436,7 +436,8 @@ Tham số `unit_id` hoặc `q`, cần ít nhất một. Trả mảng `{ "vocab_i
 - `EXACT`: so khớp chính xác. `NORMALIZED`: đưa về Unicode NFC, bỏ khoảng trắng hai đầu, gộp khoảng trắng liền nhau, đổi thành chữ thường rồi so. So sánh trong JavaScript, không dùng phép so sánh của MySQL vì nó bỏ qua dấu.
 - `MULTI_CHOICE`: đúng khi chọn đúng và đủ, không xét thứ tự. `MULTI_FIELD`: đúng khi mọi ô đều đúng sau khi chuẩn hóa như `NORMALIZED`. Không có điểm từng phần.
 - Chuẩn hóa ở server phải trùng với bộ nhập học liệu (`backend/db/content_import`); hai bên dùng chung các ca kiểm tra trong `golden_vectors.json`.
-- Câu gõ chữ (`NORMALIZED` và từng ô của `MULTI_FIELD`) bỏ qua thêm lỗi gõ nhỏ: nháy cong, gạch nối giữa hai chữ cái gõ thành khoảng trắng, khoảng trắng trước `'s`, dấu câu ở cuối, và `a`/`an`/`the` gõ thừa ở đầu khi đáp án không có mạo từ. Sai chính tả, thiếu `'s`, hoặc thiếu mạo từ mà đáp án có thì vẫn sai.
+- Câu gõ chữ (`NORMALIZED` và từng ô của `MULTI_FIELD`) bỏ qua thêm lỗi gõ nhỏ: nháy cong hoặc dấu sắc (´, \`) gõ thay dấu nháy, gạch nối giữa hai chữ cái gõ thành khoảng trắng, khoảng trắng trước `'s` và quanh dấu phẩy, `can not` thay `cannot`, dấu câu ở cuối, và `a`/`an`/`the` gõ thừa ở đầu khi đáp án không có mạo từ. Sai chính tả, thiếu `'s`, thiếu hẳn dấu phẩy, hoặc thiếu mạo từ mà đáp án có thì vẫn sai.
+- Câu có `options_json.strict_article: true` (mạo từ là điều đang học: a/an/the, some/any, so sánh hơn, sở hữu) thì `a`/`an`/`the` gõ thừa cũng là sai, ví dụ `the taller`. Cờ chỉ dùng ở server, API không trả về.
 - Đúng khi khớp một trong các `answer_key` của câu. Lưu `given_value` như học sinh nhập, chỉ chuẩn hóa lúc so.
 
 ### Tiến độ (BR-04, BR-05, BR-06)

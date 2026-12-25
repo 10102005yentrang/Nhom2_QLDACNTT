@@ -117,6 +117,12 @@ class TestContract(unittest.TestCase):
         c,p=fixture();p['answers'].pop();self.assertRaises(Invalid,compile_pair,c,p)
     def test_wrong_parent(self):
         c,p=fixture();c['questions'][0]['row']['activity_code']='DEV-MISSING';self.assertRaises(Invalid,compile_pair,c,p)
+    def test_strict_article(self):
+        for j,value,ok in [(1,True,True),(3,True,True),(0,True,False),(2,True,False),(1,False,False),(1,'yes',False)]:
+            with self.subTest(j=j,value=value):
+                c,p=fixture();c['questions'][j]['row']['options_json']['strict_article']=value
+                if ok:self.assertIs(compile_pair(c,p)['questions'][j]['options_json']['strict_article'],True)
+                else:self.assertRaises(Invalid,compile_pair,c,p)
     def test_no_publish(self):
         c,p=fixture();c['unit']['is_published']=True;self.assertRaises(Invalid,compile_pair,c,p)
     def test_no_private(self):
@@ -133,6 +139,8 @@ class TestContract(unittest.TestCase):
         for changes in (dict(review_status='PENDING'),dict(source_value='café',accepted_value='café'),dict(is_primary=True)):
             with self.subTest(changes=changes):self.assertRaises(Invalid,compile_pair,*pair(**changes))
         c,p=fixture();p['answers'][1]['review_status']='TEAM_VARIANT';self.assertRaises(Invalid,compile_pair,c,p)
+        c,p=fixture();p['answers'][1]['review_status']='TEAM_CORRECTION';compile_pair(c,p)
+        self.assertRaises(Invalid,compile_pair,*pair(review_status='TEAM_CORRECTION'))
 
 @unittest.skipUnless(os.environ.get('RUN_MYSQL_TEST')=='1','requires disposable MySQL')
 class TestMySQL(unittest.TestCase):

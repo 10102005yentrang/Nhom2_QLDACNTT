@@ -89,13 +89,14 @@ def compile_pair(c,p,review=None,media_root=None,trial_media=None):
         if not a['enabled']:require(not a['is_primary'],'disabled primary');continue
         inp=q['options_json']['input'];rule=a['source_match_rule'];require(rule==qmap[q['code']]['source_match_rule'],'answer codec mismatch')
         value,match=encode(rule,a['source_value'],inp)
-        require(a['review_status'] in ('SGV_KEY','DEV_FIXTURE') or (a['review_status']=='TEAM_VARIANT' and not a['is_primary']),'enabled unverified key')
+        require(a['review_status'] in ('SGV_KEY','DEV_FIXTURE') or a['review_status']==('TEAM_CORRECTION' if a['is_primary'] else 'TEAM_VARIANT'),'enabled unverified key')
         q['options_json']['grading_codec']=rule
         row={'accepted_value':value,'match_rule':match,'is_primary':a['is_primary'],'source_ref':a['source_ref']}
         require(value not in seen_values[q['code']],'duplicate canonical answer');seen_values[q['code']].add(value)
         if rule in ('NORMALIZED_TEXT','NORMALIZED_FIELDS'):row['accepted_value']=display_form(rule,a['source_value'])
         grouped[q['code']].append(row);enabled+=1
     require(set(grouped)==set(questions),'missing enabled key')
+    for q in questions.values():require('strict_article' not in q['options_json'] or q['options_json']['input']['type'] in ('TEXT','MULTI_FIELD'),'strict_article on a choice question')
     for q,keys in grouped.items():require(sum(k['is_primary'] for k in keys)==1,'wrong primary count')
     samples=defaultdict(dict)
     for x in p['self_references']:

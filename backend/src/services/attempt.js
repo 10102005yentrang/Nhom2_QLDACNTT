@@ -87,7 +87,9 @@ function submitAttempt(studentId, attemptId, body) {
         question_id: question.question_id,
         points: question.points,
         value,
-        is_correct: isCorrect(value, keys.get(question.question_id) ?? [], gradingCodec(options)),
+        is_correct: isCorrect(
+          value, keys.get(question.question_id) ?? [], gradingCodec(options), options?.strict_article === true,
+        ),
       };
     });
 

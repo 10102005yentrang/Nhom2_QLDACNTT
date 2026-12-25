@@ -449,6 +449,9 @@
                   },
                   "verification_status": {
                     "const": "PENDING"
+                  },
+                  "strict_article": {
+                    "const": true
                   }
                 },
                 "required": [

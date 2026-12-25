@@ -48,7 +48,7 @@ function expectNoContent(res) {
 // Khóa không bao giờ được trả trước khi nộp (contract mục 4, DECISIONS Q17).
 const PRIVATE_KEYS = new Set([
   'answer', 'answer_key', 'accepted_value', 'accepted_values', 'match_rule', 'is_primary',
-  'is_correct', 'correct', 'correct_value', 'source_ref', 'grading_codec', 'verification_status',
+  'is_correct', 'correct', 'correct_value', 'source_ref', 'grading_codec', 'strict_article', 'verification_status',
   'content_json', 'options_json', 'media_refs', 'visibility', 'post_submit', 'completion', 'checklist',
   'transcript', 'script', 'model', 'models', 'sample', 'alt', 'alt_text', 'notes',
   'public_id', 'license_status', 'password_hash', 'recovery_code_hash', 'failed_login_count',
