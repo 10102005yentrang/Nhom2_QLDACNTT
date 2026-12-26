@@ -101,6 +101,21 @@ describe('tra từ', () => {
     expect(words()).toEqual(['breeze', 'string'])
   })
 
+  it('phần mở sau cùng là Review thì vẫn mở ở Unit, vì Review không có danh sách từ', async () => {
+    liveServer({ change: ({ units }) => { units.find(unit => unit.unit_id === ids.review)!.access = 'OPEN' } })
+    await openPage('/tu-vung')
+    await screen.findByRole('heading', { name: 'breeze' })
+    const chosen = screen.getByRole<HTMLSelectElement>('combobox')
+    expect([chosen.value, within(chosen).getAllByRole('option').at(-1)!.textContent]).toEqual([String(ids.unit), 'Review 1 – Look Back One'])
+  })
+
+  it('chỉ mở Review thì chọn sẵn tất cả', async () => {
+    liveServer({ change: ({ units }) => { for (const unit of units) unit.access = unit.unit_id === ids.review ? 'OPEN' : 'LOCKED' } })
+    await openPage('/tu-vung')
+    await screen.findByText('Em muốn tìm từ nào?')
+    expect(screen.getByRole<HTMLSelectElement>('combobox').value).toBe('all')
+  })
+
   it('tìm bằng nghĩa không dấu; gõ nhanh không gửi mỗi chữ một lần', async () => {
     const server = liveServer()
     await openPage('/tu-vung')

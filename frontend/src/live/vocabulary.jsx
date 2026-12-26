@@ -3,6 +3,7 @@ import { ChevronDown, Search } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { AudioPlayer, Button, EmptyState, InputField, PageIntro, SelectField } from '../components'
 import { usePage } from '../page'
+import { mediaUrl } from '../platform'
 import { unitName } from './model'
 import { PageState, PartState } from './page-state'
 import { useApi } from './use-api'
@@ -28,8 +29,8 @@ function WordSearch({ units }) {
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState(params.get('q') ?? '')
   const [settled, setSettled] = useState(query.trim())
-  // Mở trang lần đầu thì xem Unit mới mở gần nhất, thay vì trang trống.
-  const selected = params.get('unit') ?? String(units.at(-1)?.unit_id ?? 'all')
+  // Mở trang lần đầu thì xem Unit mới mở gần nhất, thay vì trang trống. Review không có danh sách từ.
+  const selected = params.get('unit') ?? String(units.findLast(item => item.unit_type !== 'REVIEW')?.unit_id ?? 'all')
   const unit = units.find(item => String(item.unit_id) === selected)
 
   useEffect(() => {
@@ -77,7 +78,7 @@ function WordCard({ word, place, ref }) {
   return <li className="word-card surface" ref={ref} tabIndex={-1}>
     <div className="word-card-top"><div><h3 lang="en">{word.word}</h3>{word.phonetic && <p className="word-phonetic">{word.phonetic}</p>}
       {word.part_of_speech && <span className="word-type">{wordTypeName(word.part_of_speech)}</span>}</div>
-      {word.audio && <AudioPlayer src={word.audio.url} compact label={`Nghe từ ${word.word}`} />}</div>
+      {word.audio && <AudioPlayer src={mediaUrl(word.audio.url)} compact label={`Nghe từ ${word.word}`} />}</div>
     <p className="word-meaning">{word.meaning_vi}</p>{word.example && <p className="word-example" lang="en">{word.example}</p>}{place && <span className="unit-number">{place}</span>}
   </li>
 }

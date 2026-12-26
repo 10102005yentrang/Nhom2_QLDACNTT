@@ -1,6 +1,7 @@
 import { BookOpen, Check, Lightbulb, PenLine } from 'lucide-react'
 import { ActivityStepMeter, AudioPlayer, Button, StatusBadge } from './components'
 import { selfTaskProgress, taskReady } from './learning'
+import { appText } from './platform'
 import { GrammarStudy, PronunciationStudy, VocabularyStudy } from './skill-experiences'
 import { ReflectionChecklist } from './self-practice.jsx'
 
@@ -20,7 +21,7 @@ function ContentBlock({ block, saved, toggleWord, study, updateStudy }) {
             <li key={line}><span className="dialogue-speaker" aria-label={`Speaker ${i % 2 ? 'B' : 'A'}`}>{i % 2 ? 'B' : 'A'}</span><p>{line}</p></li>
           )}</ol>
         </div>
-        <AudioPlayer text={block.lines.join(' ')} label="Nghe hội thoại (giọng đọc trình duyệt)" />
+        <AudioPlayer text={block.lines.join(' ')} label={appText('Nghe hội thoại (giọng đọc trình duyệt)')} />
       </>
     case 'vocabulary':
       return <VocabularyStudy words={block.words} questions={block.questions} saved={saved} toggleWord={toggleWord} study={study} updateStudy={updateStudy} />
@@ -63,7 +64,7 @@ export function SelfTask({ activity, response, done, onChange, onComplete }) {
     </ActivityStepMeter>
     {!write && !assess && <p className="activity-instruction">Luyện nói thành tiếng, rồi tự đánh dấu khi em đã thực hành.</p>}
     <div className="activity-confirm">
-      <span>{write && !done ? 'Bản nháp được lưu trên trình duyệt này.' : 'Tự đánh giá · Không chấm điểm'}</span>
+      <span>{write && !done ? appText('Bản nháp được lưu trên trình duyệt này.') : 'Tự đánh giá · Không chấm điểm'}</span>
       {done ? <StatusBadge status="done" /> : <Button disabled={!taskReady(activity, response)} onClick={onComplete}>
         <Check size={17} aria-hidden="true" />{assess ? 'Lưu tự đánh giá' : write ? 'Xác nhận hoàn thành' : 'Em đã luyện nói'}
       </Button>}

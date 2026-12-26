@@ -7,6 +7,7 @@ import { allWords, publishedUnits, reviews, units } from './catalog'
 import { demoPassword, loginPath } from './demo-auth'
 import { formatExerciseScore } from './exercise-engine'
 import { canAccess, getLearningOverview, getUnitStatus } from './learning'
+import { appText } from './platform'
 import { useDemoSession } from './session'
 import { filterGlossary, filterSubmittedAttempts, getSubmittedAttempts } from './student-library'
 import { attemptDateLabel, useStudent } from './store'
@@ -152,12 +153,12 @@ function ChangePassword() {
   }
 
   return <ActivityCard icon={LockKeyhole} title="Đổi mật khẩu thử nghiệm">
-    <p id="demo-password-note" className="card-copy">Tài khoản mẫu: mật khẩu chỉ đổi trong tab này. Sau khi tải lại trang, mật khẩu trở về <code>{demoPassword}</code>.</p>
+    <p id="demo-password-note" className="card-copy">{appText('Tài khoản mẫu: mật khẩu chỉ đổi trong tab này. Sau khi tải lại trang, mật khẩu trở về')} <code>{demoPassword}</code>.</p>
     <form className="account-password-form" noValidate onSubmit={submit}>
       {passwordFields.map(([name, label]) => <PasswordField key={name} id={`account-password-${name}`} name={name} label={label}
         autoComplete="off" maxLength={128} value={values[name]} onChange={update} error={errors[name]}
         placeholder={name === 'password' ? 'Ít nhất 6 ký tự' : undefined} aria-describedby={name === 'current' ? 'demo-password-note' : undefined} />)}
-      {changed && <Alert>Đã đổi mật khẩu thử nghiệm. Em có thể dùng mật khẩu mới để đăng nhập lại trong tab này.</Alert>}
+      {changed && <Alert>{appText('Đã đổi mật khẩu thử nghiệm. Em có thể dùng mật khẩu mới để đăng nhập lại trong tab này.')}</Alert>}
       <Button type="submit">Đổi mật khẩu</Button>
     </form>
   </ActivityCard>
@@ -226,7 +227,7 @@ export function Account() {
       <ChangePassword />
       <div className="account-device-data">
         <ActivityCard icon={Shield} title="Dữ liệu trên thiết bị" tone="green">
-          <p className="card-copy">Tiến độ, lịch sử làm bài và từ vựng của tài khoản mẫu chỉ lưu ở trình duyệt này, không lưu vào tài khoản thật.</p>
+          <p className="card-copy">{appText('Tiến độ, lịch sử làm bài và từ vựng của tài khoản mẫu chỉ lưu ở trình duyệt này, không lưu vào tài khoản thật.')}</p>
           {message === 'cleared' && <Alert>Đã xóa dữ liệu học tập.</Alert>}
           <Button variant="secondary" className="reset-button" onClick={() => setConfirm(true)}>Xóa dữ liệu học tập</Button>
         </ActivityCard>

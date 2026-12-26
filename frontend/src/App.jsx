@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bell, BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardList, CloudOff, FlaskConical, GraduationCap, House, Languages, Link2, LogOut, Menu, RotateCcw, Sparkles, UserRound, X } from 'lucide-react'
 import { createBrowserRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router'
-import { Avatar, Brand, Breadcrumb, Button, EmptyState, LoadingState } from './components'
+import { Avatar, Brand, Breadcrumb, Button, EmptyState, LoadingState, stopPlayback } from './components'
 import { Home } from './dashboard'
 import Progress from './progress-page'
 import { Catalog } from './curriculum'
@@ -15,6 +15,7 @@ import { dashboardPath, loginPath, registerPath } from './demo-auth'
 import { DemoSessionProvider, useDemoSession } from './session'
 import { useLogout } from './logout'
 import { usePageTitle } from './page'
+import { appText, connectApp, isApp } from './platform'
 import { Landing, PublicLayout } from './welcome'
 import { Login, Registration } from './auth-pages'
 import { LiveFrame } from './live/shell'
@@ -145,7 +146,7 @@ function SampleActions() {
 function SampleFrame() {
   const { pathname } = useLocation()
   return <Shell breadcrumb={<SampleBreadcrumb />} actions={<SampleActions key={pathname} />}
-    notice={<p className="sample-banner"><FlaskConical size={16} aria-hidden="true" /> <span>Em đang dùng tài khoản mẫu. Tiến độ chỉ lưu ở trình duyệt này, không lưu vào tài khoản thật.</span> <Link to={registerPath}>Đăng ký</Link></p>} />
+    notice={<p className="sample-banner"><FlaskConical size={16} aria-hidden="true" /> <span>{appText('Em đang dùng tài khoản mẫu. Tiến độ chỉ lưu ở trình duyệt này, không lưu vào tài khoản thật.')}</span> <Link to={registerPath}>Đăng ký</Link></p>} />
 }
 
 function Shell({ breadcrumb, actions, notice }) {
@@ -191,12 +192,27 @@ export function NotFound() {
   return <EmptyState page icon={Link2} title="Không tìm thấy trang" description="Đường dẫn này có thể không tồn tại hoặc đã thay đổi." action={<Button to="/">Về trang chủ</Button>} />
 }
 
-function ProtectedWorkspace() {
-  const { status, session, reason, recheck } = useDemoSession()
-  const { pathname, search } = useLocation()
+// Chưa biết ai đang học: đang hỏi máy chủ, hoặc chưa hỏi được.
+function SessionPending() {
+  const { status, recheck } = useDemoSession()
   if (status === 'checking') return <LoadingState />
-  if (status === 'offline') return <EmptyState page icon={CloudOff} title="Chưa kết nối được" description="Em kiểm tra mạng rồi thử lại nhé."
+  return <EmptyState page icon={CloudOff} title="Chưa kết nối được" description="Em kiểm tra mạng rồi thử lại nhé."
     action={<Button onClick={recheck}><RotateCcw size={17} aria-hidden="true" /> Thử lại</Button>} />
+}
+
+// App luôn mở ở "/": đã đăng nhập thì vào học luôn, không qua trang giới thiệu.
+function AppPublicLayout() {
+  const { status, session } = useDemoSession()
+  const { pathname } = useLocation()
+  if (pathname === '/' && status !== 'ready') return <SessionPending />
+  if (pathname === '/' && session) return <Navigate to={dashboardPath} replace />
+  return <PublicLayout />
+}
+
+function ProtectedWorkspace() {
+  const { status, session, reason } = useDemoSession()
+  const { pathname, search } = useLocation()
+  if (status !== 'ready') return <SessionPending />
   // Tự đăng xuất thì không nhớ trang cũ: người dùng máy tiếp theo có thể là em khác.
   if (!session) return <Navigate to={loginPath} replace state={reason === 'signedOut' ? null : { signInRequired: true, expired: reason === 'expired', from: pathname + search }} />
   if (session.server) return <LiveFrame key={session.id} Shell={Shell} />
@@ -207,7 +223,7 @@ const router = createBrowserRouter([{
   path: '/',
   HydrateFallback: LoadingState,
   children: [
-    { Component: PublicLayout, children: [
+    { Component: isApp ? AppPublicLayout : PublicLayout, children: [
       { index: true, Component: Landing },
       { path: loginPath, Component: Login },
       { path: registerPath, Component: Registration },
@@ -229,5 +245,6 @@ const router = createBrowserRouter([{
 }])
 
 export default function App() {
+  useEffect(() => { connectApp(router, stopPlayback) }, [])
   return <DemoSessionProvider><RouterProvider router={router} /></DemoSessionProvider>
 }

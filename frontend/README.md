@@ -43,6 +43,7 @@ Biến `API_TARGET` đổi đích proxy, ví dụ `$env:API_TARGET='http://127.0
 | `npm test` | Vitest |
 | `npm run typecheck` | Kiểm tra kiểu |
 | `npm run build` | Typecheck rồi build ra `dist/` (không commit) |
+| `npm run android:build` | Đóng gói app Android, xem [ANDROID.md](ANDROID.md) |
 
 ## Cấu trúc
 
@@ -52,6 +53,7 @@ src/
 ├── api.js                   # Gọi API: ApiError (status, code, fields, retryAfter), báo hết phiên
 ├── session.jsx, logout.jsx  # Phiên đăng nhập, đăng xuất an toàn khi còn bài chưa lưu
 ├── page.jsx                 # Tiêu đề trang và breadcrumb
+├── platform.js, app.css     # Phần riêng của app Android
 ├── components.jsx, index.css, exercise-question.jsx   # Dùng chung cho hai chế độ
 ├── welcome.jsx, auth-pages.jsx   # Giới thiệu, đăng nhập, đăng ký
 ├── live/                    # Tài khoản thật

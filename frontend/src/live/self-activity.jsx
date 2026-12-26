@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ClipboardList, Info, Send } from 'lucide-react'
 import { Alert, Button, ProgressBar } from '../components'
 import { api } from '../api'
+import { appText } from '../platform'
 import { useDemoSession } from '../session'
 import { findDraft, holdDraft } from './draft-registry'
 import { SaveStatus } from './save-status'
@@ -70,7 +71,7 @@ export function SelfActivity({ activity, onOutcome, nextLink, milestone }) {
       <ol className={`live-self-items${items.every(item => /^(\d+\.|\(\d+\))\s/.test(item.prompt)) ? ' live-list--numbered' : ''}`} lang="en">{items.map(item => <li key={item.code}>{item.prompt}</li>)}</ol>
       {requiresText && items.length > 1 && <p className="exercise-hint">Viết câu trả lời lần lượt cho từng mục vào ô bên dưới.</p>}
     </section>}
-    {!requiresText && !confirmed && <p className="exercise-hint">Em làm bài này ngoài trang web. Trang không ghi âm và không cần gửi hình. Làm xong thì bấm “{words.submit}”.</p>}
+    {!requiresText && !confirmed && <p className="exercise-hint">{appText('Em làm bài này ngoài trang web. Trang không ghi âm và không cần gửi hình. Làm xong thì bấm')} “{words.submit}”.</p>}
     <div className="practice-editor">
       <label htmlFor={editorId}>{requiresText ? wording.FREE_TEXT.label : words.label}</label>
       <textarea id={editorId} ref={editor} value={text} rows={requiresText ? 8 : 4} maxLength={TEXT_LIMIT} lang="en" spellCheck={false}

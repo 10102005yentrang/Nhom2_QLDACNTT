@@ -12,6 +12,11 @@
 !.env.example
 node_modules/
 dist/
+dist-app/
+*.apk
+*.aab
+*.jks
+*.keystore
 coverage/
 graphify-out/
 *.log

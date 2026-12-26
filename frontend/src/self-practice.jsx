@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { ArrowRight, BookOpen, Check, ClipboardList, CloudOff, Headphones, MessageCircle, PenLine, RotateCcw, Save, Send, Sparkles } from 'lucide-react'
 import { ActivityStepMeter, AudioPlayer, Button } from './components'
 import { selfTaskProgress } from './learning'
+import { appText } from './platform'
 import { practiceDraft, practiceReady, practiceTextLimit, reflectionOptions, wordCount } from './self-practice.js'
 
 export function ReflectionChecklist({ statements, choices, lang = 'vi', readOnly = false, onChange, options = reflectionOptions, renderSupport }) {
@@ -46,7 +47,7 @@ function PracticeDialogue({ lines }) {
       <span aria-label={`Vai ${index % 2 ? 'B' : 'A'}`}>{index % 2 ? 'B' : 'A'}</span><p lang="en">{line}</p>
     </li>)}</ol>
     <div className="practice-audio"><AudioPlayer text={lines.join(' ')} label="Nghe hội thoại mẫu" />
-      <small>Giọng đọc của trình duyệt, nếu được hỗ trợ.</small>
+      <small>{appText('Giọng đọc của trình duyệt, nếu được hỗ trợ.')}</small>
     </div>
   </details>
 }

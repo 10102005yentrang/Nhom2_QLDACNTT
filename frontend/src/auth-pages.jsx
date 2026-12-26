@@ -5,6 +5,7 @@ import { Alert, Button, ConfirmationModal, InputField } from './components'
 import { api } from './api'
 import { dashboardPath, loginPath, normalizeUsername, registerPath, validateLogin, validateRegistration } from './demo-auth'
 import { usePageTitle } from './page'
+import { appText } from './platform'
 import { useDemoSession } from './session'
 import { resetDemoData } from './student-data'
 
@@ -132,13 +133,13 @@ export function Login() {
     </form>
     <div className="demo-box">
       <div className="demo-box-title"><span className="tile-icon tile-icon--blue"><FlaskConical size={17} /></span><div><strong>Xem thử không cần tài khoản</strong>
-        <p>Dữ liệu mẫu, chỉ lưu trên trình duyệt này.</p></div></div>
+        <p>{appText('Dữ liệu mẫu, chỉ lưu trên trình duyệt này.')}</p></div></div>
       <p>Khám phá Unit đã hoàn thành, Unit đang học, bài còn khóa và Review đã mở.</p>
       <div className="demo-box-actions">
         <Button variant="secondary" onClick={() => { openSampleAccount(); navigate(dashboardPath, { replace: true }) }}>Dùng tài khoản mẫu</Button>
         <Button variant="secondary" onClick={() => setResetOpen(true)}>Đặt lại dữ liệu mẫu</Button>
       </div>
-      {resetStatus !== null && <Alert type={resetStatus ? 'success' : 'error'}>{resetStatus ? 'Đã đặt lại dữ liệu mẫu. Dùng tài khoản mẫu để xem tiến độ ban đầu.' : 'Không thể đặt lại dữ liệu vì trình duyệt không cho phép lưu trữ.'}</Alert>}
+      {resetStatus !== null && <Alert type={resetStatus ? 'success' : 'error'}>{resetStatus ? 'Đã đặt lại dữ liệu mẫu. Dùng tài khoản mẫu để xem tiến độ ban đầu.' : appText('Không thể đặt lại dữ liệu vì trình duyệt không cho phép lưu trữ.')}</Alert>}
     </div>
     {resetOpen && <ConfirmationModal title="Đặt lại dữ liệu mẫu?" description="Tiến độ, bài đã nộp, bản nháp và từ đã lưu của tài khoản mẫu sẽ trở về trạng thái ban đầu. Hồ sơ học sinh khác không thay đổi."
       confirmLabel="Đặt lại dữ liệu mẫu" onCancel={() => setResetOpen(false)} onConfirm={resetDemo} />}

@@ -196,6 +196,7 @@ export function Alert({ type = 'success', children }) {
 }
 
 let stopActivePlayback
+export const stopPlayback = () => stopActivePlayback?.()
 
 export function AudioPlayer({ text, src, compact = false, label = 'Nghe phát âm' }) {
   const [status, setStatus] = useState('idle')

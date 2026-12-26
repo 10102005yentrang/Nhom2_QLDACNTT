@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { activityPath } from './catalog'
 import { ActivityStepMeter, Button, StatusBadge, WordActions } from './components'
 import { selfTaskProgress } from './learning'
+import { appText } from './platform'
 import { ReflectionChecklist } from './self-practice.jsx'
 import { reflectionReady } from './self-practice.js'
 import { projectDraft, projectNotesLimit } from './unit-wrap-up.js'
@@ -13,7 +14,7 @@ const sampleIcons = { book: LibraryBig, ball: Volleyball, board: Presentation, l
 const assessmentOptions = [['yes', 'Em đã làm được'], ['practice', 'Em cần luyện thêm']]
 
 function SavedNote({ draft, available }) {
-  return <small className="wrap-saved" role="status">{!draft ? 'Bản nháp sẽ tự lưu trên trình duyệt này.' :
+  return <small className="wrap-saved" role="status">{!draft ? appText('Bản nháp sẽ tự lưu trên trình duyệt này.') :
     available ? <><Save size={15} aria-hidden="true" /> Đã lưu bản nháp</> : <><CloudOff size={15} aria-hidden="true" /> Không thể lưu trên thiết bị</>}</small>
 }
 
@@ -83,7 +84,7 @@ export function ProjectActivity({ unit, project, draft, recorded, done, storageA
   return <div className="wrap-stack">
     <header className="wrap-intro">
       <span className="tile-icon tile-icon--blue"><Map size={22} aria-hidden="true" /></span>
-      <div><span className="eyebrow">DỰ ÁN CÁ NHÂN · THỰC HIỆN NGOÀI TRANG WEB</span><h3 lang="en">{project.title}</h3><p>{project.objective}</p></div>
+      <div><span className="eyebrow">{appText('DỰ ÁN CÁ NHÂN · THỰC HIỆN NGOÀI TRANG WEB')}</span><h3 lang="en">{project.title}</h3><p>{project.objective}</p></div>
     </header>
     <div className="wrap-grid project-guide">
       <div className="wrap-card"><span className="eyebrow">HƯỚNG DẪN</span><h3>Các bước thực hiện</h3>

@@ -1,5 +1,7 @@
 // Gọi API của backend theo docs/system-design/API_Contract.md. Mọi lỗi đều là ApiError có message
 // tiếng Việt hiện được cho học sinh; code, fields và retryAfter theo contract mục 1 và 7.
+import { apiFetch } from './platform'
+
 const messages = {
   offline: 'Không kết nối được. Em kiểm tra mạng rồi thử lại nhé.',
   server: 'Trang học đang gặp sự cố. Em thử lại sau ít phút nhé.',
@@ -43,7 +45,7 @@ async function send(studentId, method, path, body) {
   let response
   let result
   try {
-    response = await fetch(path, {
+    response = await apiFetch(path, {
       method,
       headers: {
         ...(text !== undefined && { 'Content-Type': 'application/json' }),

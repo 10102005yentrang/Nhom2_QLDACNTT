@@ -1,0 +1,29 @@
+/* Chỉ có trong app Android (vite.config.ts): chừa thanh trạng thái, thanh điều hướng và tai thỏ. */
+:root {
+  /* SystemBars của Capacitor ghi --safe-area-inset-*; env() là dự phòng. */
+  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  scroll-padding-top: var(--inset-top);
+}
+html body { padding: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left); }
+/* Nền sau thanh trạng thái: nội dung cuộn qua không đè lên giờ và pin. */
+body::before { content: ''; position: fixed; z-index: 6; inset: 0 0 auto; height: var(--inset-top); background: #fff; }
+body .app-shell, body .public-shell { min-height: calc(100vh - var(--inset-top) - var(--inset-bottom)); }
+body .sample-banner { top: var(--inset-top); }
+/* Không dính đầu trang: xoay ngang và mở bàn phím thì trang chỉ còn chừng 100 px, thanh này che mất ô đang gõ. */
+body .public-header { position: relative; }
+body .public-section { scroll-margin-top: 0; }
+/* Menu đang mở thì trang phía sau đứng yên. */
+html:has(.sidebar--open) { overflow: hidden; }
+body .skip-link { top: calc(12px + var(--inset-top)); left: calc(12px + var(--inset-left)); }
+body .skip-link:not(:focus) { transform: translateY(calc(-160% - var(--inset-top))); }
+body .sidebar { box-sizing: content-box; padding: var(--inset-top) 0 var(--inset-bottom) var(--inset-left); }
+body .modal {
+  inset: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
+  width: min(420px, 100vw - 32px - var(--inset-left) - var(--inset-right));
+  max-height: calc(100vh - 32px - var(--inset-top) - var(--inset-bottom));
+}
+/* Màn hình "Chưa kết nối được" không có khung trang bao ngoài. */
+body #root > .empty-state { width: calc(100% - 32px); max-width: 650px; margin: 28px auto; }
