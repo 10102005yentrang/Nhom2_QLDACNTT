@@ -3,6 +3,7 @@
 // cách chấm, lời thoại và bài mẫu. Dữ liệu sai kiểu thì bỏ qua, không làm hỏng cả hoạt động.
 
 const INPUT_TYPES = new Set(['SINGLE_CHOICE', 'TEXT', 'MULTI_CHOICE', 'MULTI_FIELD']);
+const DEFAULT_MAX_LENGTH = 1000;
 const TRUE_FALSE_CHOICES = [{ id: 'TRUE', label: 'True' }, { id: 'FALSE', label: 'False' }];
 
 // Khóa hiển thị của một khối nội dung, áp dụng cho mọi cấp lồng nhau. media_id xét riêng.
@@ -104,6 +105,12 @@ function toOptions(list) {
     .map((item) => ({ id: String(item.id), label: isText(item.label) ? String(item.label) : String(item.id) }));
 }
 
+// Số ký tự tối đa của một ô nhập, học liệu ghi trong options_json.input.max_length.
+function textLimit(optionsJson) {
+  const declared = optionsJson?.input?.max_length;
+  return Number.isInteger(declared) && declared > 0 ? declared : DEFAULT_MAX_LENGTH;
+}
+
 // Kiểu nhập của một câu. v2.2 ghi trong options_json.input, v0.1 chỉ có options_json.choices.
 function toInput(activityType, optionsJson) {
   const options = isObject(optionsJson) ? optionsJson : {};
@@ -115,8 +122,9 @@ function toInput(activityType, optionsJson) {
   if (INPUT_TYPES.has(input.type)) type = input.type;
   else if (choices.length > 0) type = 'SINGLE_CHOICE';
 
-  if (type === 'TEXT') return { type };
-  if (type === 'MULTI_FIELD') return { type, fields: toOptions(input.fields) };
+  // max_length để ô nhập dừng đúng chỗ API 10, 11 còn nhận.
+  if (type === 'TEXT') return { type, max_length: textLimit(optionsJson) };
+  if (type === 'MULTI_FIELD') return { type, max_length: textLimit(optionsJson), fields: toOptions(input.fields) };
   return { type, choices };
 }
 
@@ -125,5 +133,5 @@ function questionMediaId(optionsJson) {
 }
 
 module.exports = {
-  readMediaRefs, toBlocks, contextCodes, toSelfItems, toSamples, requiresText, toChecklist, tickedIds, toInput, questionMediaId,
+  readMediaRefs, toBlocks, contextCodes, toSelfItems, toSamples, requiresText, toChecklist, tickedIds, textLimit, toInput, questionMediaId,
 };

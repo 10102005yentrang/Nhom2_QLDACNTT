@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { ArrowLeft, ArrowRight, ClipboardList } from 'lucide-react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api'
@@ -10,6 +11,8 @@ import { PageState, PartState } from './page-state'
 import { useApi } from './use-api'
 
 const PAGE_SIZE = 20
+// Số trên địa chỉ trang; sai dạng (sửa tay, liên kết bị cắt) thì coi như không có.
+const numberIn = text => /^[1-9]\d{0,8}$/.test(text ?? '') ? Number(text) : null
 const placeOf = attempt => unitName({ unit_type: attempt.unit_type, number: attempt.unit_number })
 
 export function AttemptList({ attempts }) {
@@ -25,17 +28,16 @@ export function AttemptList({ attempts }) {
 
 export function LiveHistory() {
   const [params, setParams] = useSearchParams()
-  const activityId = params.get('hoat-dong')
-  const page = Math.max(1, Number.parseInt(params.get('trang'), 10) || 1)
+  const activityId = numberIn(params.get('hoat-dong'))
+  const page = numberIn(params.get('trang')) ?? 1
   const query = new URLSearchParams({ page, page_size: PAGE_SIZE, ...(activityId && { activity_id: activityId }) })
   const request = useApi(`/api/attempts?${query}`, api.getPage)
   const crumbs = [{ label: 'Lịch sử làm bài' }]
   usePage('Lịch sử làm bài', crumbs)
 
-  function goTo(next) {
-    setParams({ ...(activityId && { 'hoat-dong': activityId }), ...(next > 1 && { trang: next }) })
-    window.scrollTo(0, 0)
-  }
+  // Sang trang khác thì xem từ đầu danh sách. Bấm Back thì khung trang (App.jsx) trả lại chỗ cũ ngay sau đó.
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [page])
+  const goTo = next => setParams({ ...(activityId && { 'hoat-dong': activityId }), ...(next > 1 && { trang: next }) })
   const intro = <PageIntro kicker="NHẬT KÝ HỌC TẬP" title="Lịch sử làm bài" description="Xem lại các bài tập đã nộp và điểm của từng lượt. Bài nói, viết và dự án không có điểm nên không nằm ở đây." />
   if (!request.data) return request.error ? <PageState requests={[request]} crumbs={crumbs} /> : <>{intro}<PartState request={request} /></>
   const { data: attempts, meta } = request.data

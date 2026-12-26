@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bell, BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardList, CloudOff, FlaskConical, GraduationCap, House, Languages, Link2, LogOut, Menu, RotateCcw, Sparkles, UserRound, X } from 'lucide-react'
-import { createBrowserRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation } from 'react-router'
+import { createBrowserRouter, Link, Navigate, NavLink, Outlet, RouterProvider, useLocation, useNavigationType } from 'react-router'
 import { Avatar, Brand, Breadcrumb, Button, EmptyState, LoadingState, stopPlayback } from './components'
 import { Home } from './dashboard'
 import Progress from './progress-page'
@@ -139,7 +139,7 @@ function SampleActions() {
           </section>}
         </div>
         <span className="header-divider" />
-        <Link className="profile-link" to="/tai-khoan" aria-label={`Tài khoản của ${profile.name}`}><Avatar /><span><strong>{profile.name}</strong><small>Học sinh lớp 6</small></span><ChevronDown size={15} className="profile-chevron" aria-hidden="true" /></Link>
+        <Link className="profile-link" to="/tai-khoan" aria-label={`Tài khoản của ${profile.name} Học sinh lớp 6`}><Avatar /><span><strong>{profile.name}</strong> <small>Học sinh lớp 6</small></span><ChevronDown size={15} className="profile-chevron" aria-hidden="true" /></Link>
   </>
 }
 
@@ -149,18 +149,67 @@ function SampleFrame() {
     notice={<p className="sample-banner"><FlaskConical size={16} aria-hidden="true" /> <span>{appText('Em đang dùng tài khoản mẫu. Tiến độ chỉ lưu ở trình duyệt này, không lưu vào tài khoản thật.')}</span> <Link to={registerPath}>Đăng ký</Link></p>} />
 }
 
+// Mở trang mới thì về đầu trang; bấm Back hay Forward thì về đúng chỗ đang đọc lúc rời đi. Trang nào
+// cũng tải dữ liệu rồi mới đủ dài, nên việc trả lại chỗ cũ phải chờ, trình duyệt không tự làm được.
+const RESTORE_LIMIT_MS = 5000
+function useScrollPlace() {
+  const { key, pathname, search, hash } = useLocation()
+  const goingBack = useNavigationType() === 'POP'
+  const places = useRef(new Map())
+  const lastPath = useRef(null)
+  const place = key + pathname + search + hash
+
+  useEffect(() => {
+    history.scrollRestoration = 'manual'
+    return () => { history.scrollRestoration = 'auto' }
+  }, [])
+
+  useLayoutEffect(() => {
+    const saved = goingBack ? places.current.get(place) : undefined
+    const newPage = lastPath.current !== pathname
+    lastPath.current = pathname
+    let waiting = false
+    const remember = () => { if (!waiting) places.current.set(place, window.scrollY) }
+    window.addEventListener('scroll', remember, { passive: true })
+    if (!saved) {
+      if (newPage || saved === 0) window.scrollTo(0, 0)
+      remember()
+      return () => window.removeEventListener('scroll', remember)
+    }
+
+    waiting = true
+    const resize = new ResizeObserver(() => {
+      if (document.documentElement.scrollHeight - window.innerHeight < saved) return
+      stop()
+      window.scrollTo(0, saved)
+    })
+    // Em đã tự cuộn hay bấm trong lúc chờ thì thôi, không kéo em đi chỗ khác.
+    const signals = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    const timer = setTimeout(stop, RESTORE_LIMIT_MS)
+    function stop() {
+      waiting = false
+      clearTimeout(timer)
+      resize.disconnect()
+      signals.forEach(name => window.removeEventListener(name, stop))
+    }
+    signals.forEach(name => window.addEventListener(name, stop, { passive: true }))
+    resize.observe(document.body)
+    return () => {
+      stop()
+      window.removeEventListener('scroll', remember)
+    }
+  }, [place, goingBack, pathname])
+}
+
 function Shell({ breadcrumb, actions, notice }) {
   const [open, setOpen] = useState(false)
-  const location = useLocation()
+  useScrollPlace()
   const menuButton = useRef(null)
   const closeButton = useRef(null)
   const closeMenu = () => {
     setOpen(false)
     requestAnimationFrame(() => menuButton.current?.focus())
   }
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [location.pathname])
   useEffect(() => {
     if (!open) return
     closeButton.current?.focus()

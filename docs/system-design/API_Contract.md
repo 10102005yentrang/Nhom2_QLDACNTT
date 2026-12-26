@@ -33,6 +33,16 @@ Server đặt cookie `e6_session` có chữ ký: `HttpOnly`, `SameSite=Lax`, `Pa
 
 Cách này không cần thêm bảng vào database. Backend cần thêm biến `SESSION_SECRET` vào `.env.example` và `compose.yaml`.
 
+Phiên hết dùng được trước hạn khi:
+
+- Học sinh đổi mật khẩu: mọi phiên khác của tài khoản trả `401`. Phiên mang một dấu tính từ giá trị băm của mật khẩu, server so lại ở mỗi request.
+- Học sinh đăng xuất: đúng phiên đó trả `401`, kể cả khi cookie đã bị chép ra. Danh sách phiên đã đăng xuất nằm trong bộ nhớ của backend, khởi động lại là mất.
+
+### Bảo vệ khỏi trang web khác
+
+- Request ghi (khác `GET`, `HEAD`, `OPTIONS`) mà trình duyệt báo là từ trang khác (`Sec-Fetch-Site: cross-site`) trả `403 CROSS_SITE_REQUEST`. App Android không gửi header này nên không bị ảnh hưởng.
+- Mọi response có `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`. Máy chủ phục vụ giao diện khi deploy cũng phải đặt ba header này.
+
 ## 2. Danh sách API
 
 | # | Method và đường dẫn | Việc | SRS | Đợt |
@@ -82,7 +92,9 @@ API 5 và 6 đã có trong code nhưng chưa yêu cầu đăng nhập và chưa 
 
 Username chỉ nhận chữ không dấu vì database so sánh không phân biệt dấu, nên `hau` và `hậu` sẽ bị coi là trùng. Ô nhập lại mật khẩu do frontend tự kiểm tra, không gửi lên.
 
-Lỗi: `400 VALIDATION_ERROR`, `409 USERNAME_TAKEN`.
+Lỗi: `400 VALIDATION_ERROR`, `409 USERNAME_TAKEN`, `429 TOO_MANY_ATTEMPTS`.
+
+Một IP gửi 100 lần đăng ký hợp lệ trong 15 phút (kể cả trùng tên) thì phải chờ 5 phút, `Retry-After` như ở phần đăng nhập. Ngưỡng này để cả lớp chung một mạng vẫn đăng ký được.
 
 ### POST /api/auth/login
 
@@ -104,7 +116,7 @@ Phần này thay cho đề xuất ở điểm 5 của mục 8.
 
 ### POST /api/auth/logout
 
-`204`, xóa cookie. Gọi khi chưa đăng nhập vẫn trả `204`. Có `X-Student-Id` khác học sinh của phiên thì trả `409 ACCOUNT_CHANGED` và giữ nguyên phiên.
+`204`, xóa cookie và hủy phiên đó. Gọi khi chưa đăng nhập vẫn trả `204`. Có `X-Student-Id` khác học sinh của phiên thì trả `409 ACCOUNT_CHANGED` và giữ nguyên phiên.
 
 ### GET /api/auth/me
 
@@ -116,7 +128,7 @@ Body gồm `current_password`, `new_password`. `204`. Sai mật khẩu hiện t�
 
 - Thiếu trường, `new_password` sai quy tắc ở phần đăng ký, hoặc trùng mật khẩu hiện tại: `400 VALIDATION_ERROR`.
 - Sai mật khẩu hiện tại cũng được đếm như đăng nhập sai, nên có thể trả `429 TOO_MANY_ATTEMPTS`.
-- Phiên hiện tại và phiên trên máy khác vẫn dùng được cho đến khi hết hạn.
+- Đổi xong thì response kèm cookie phiên mới cho máy đang dùng. Mọi máy khác phải đăng nhập lại.
 
 ## 4. Nội dung học
 
@@ -255,11 +267,11 @@ Trả các trường của Lesson như trên và thêm `activities`, chưa có c
 | `MULTI_CHOICE` | Mảng mã | `["A", "C"]` | Chọn nhiều đáp án |
 | `MULTI_FIELD` | Object | `{ "F01": "is", "F02": "are" }` | Câu có nhiều ô, chấm cả câu |
 
-Với `SINGLE_CHOICE` và `MULTI_CHOICE`, `input` có `choices` là `[{ "id", "label" }]`. Với `MULTI_FIELD`, `input` có `fields` là `[{ "id", "label" }]`.
+Với `SINGLE_CHOICE` và `MULTI_CHOICE`, `input` có `choices` là `[{ "id", "label" }]`. Với `MULTI_FIELD`, `input` có `fields` là `[{ "id", "label" }]`. Với `TEXT` và `MULTI_FIELD`, `input` có `max_length` là số ký tự tối đa của mỗi ô.
 
 - `MULTI_CHOICE`: thứ tự mã không quan trọng, server trả về theo thứ tự đã sắp xếp. Mã lặp lại trả `INVALID_ANSWER`.
 - `MULTI_FIELD`: gửi các ô đang có chữ. Ô rỗng hoặc chỉ có khoảng trắng là chưa điền, không được lưu. Ô không thuộc câu trả `INVALID_ANSWER`.
-- Mỗi ô nhập (`TEXT` và từng ô của `MULTI_FIELD`) dài tối đa 1000 ký tự, trừ khi học liệu quy định khác.
+- Mỗi ô nhập (`TEXT` và từng ô của `MULTI_FIELD`) dài tối đa `max_length` ký tự: 1000, trừ khi học liệu quy định khác. Dài hơn trả `INVALID_ANSWER`.
 - `value` khi trả về (nháp, kết quả) và `correct_value` cùng dạng với bảng trên, không phải chuỗi JSON.
 
 Chưa trả lời là `null`. Chuỗi rỗng, mảng rỗng và object rỗng cũng tính là chưa trả lời. Câu `MULTI_FIELD` còn thiếu ô vẫn được lưu và trả lại, nhưng tính là chưa trả lời ở `answered`, `percent` và `DONE`; nộp thì sai.
@@ -476,6 +488,7 @@ Các tab của một trình duyệt dùng chung cookie phiên. Em A đang mở b
 | 400 | `WRONG_PASSWORD` | Đổi mật khẩu, sai mật khẩu hiện tại |
 | 401 | `UNAUTHENTICATED` | Chưa đăng nhập hoặc hết phiên |
 | 401 | `INVALID_CREDENTIALS` | Sai tên đăng nhập hoặc mật khẩu |
+| 403 | `CROSS_SITE_REQUEST` | Request ghi đến từ một trang web khác |
 | 403 | `UNIT_LOCKED` | Unit chưa mở |
 | 403 | `UNIT_NOT_PUBLISHED` | Unit chưa xuất bản |
 | 404 | `UNIT_NOT_FOUND`, `LESSON_NOT_FOUND`, `ACTIVITY_NOT_FOUND`, `ATTEMPT_NOT_FOUND`, `CAN_DO_NOT_FOUND` | Không tồn tại, không phải của mình, hoặc hoạt động chưa xuất bản |
@@ -485,7 +498,7 @@ Các tab của một trình duyệt dùng chung cookie phiên. Em A đang mở b
 | 409 | `ACCOUNT_CHANGED` | `X-Student-Id` khác học sinh của phiên |
 | 409 | `WRONG_GRADING_MODE` | Gọi API không đúng loại hoạt động |
 | 413 | `PAYLOAD_TOO_LARGE` | Body quá 100 KB |
-| 429 | `TOO_MANY_ATTEMPTS` | Nhập sai mật khẩu quá nhiều lần, có header `Retry-After` |
+| 429 | `TOO_MANY_ATTEMPTS` | Nhập sai mật khẩu hoặc đăng ký quá nhiều lần, có header `Retry-After` |
 | 500 | `INTERNAL_ERROR` | Lỗi server, không lộ chi tiết |
 | 503 | `DB_UNAVAILABLE` | Không kết nối được MySQL |
 
@@ -498,7 +511,7 @@ Backend đã đồng ý cột "Đề xuất" ngày 23/12/2026 và sẽ làm theo
 | 1 | Học sinh tự đăng ký hay giáo viên cấp tài khoản? | Tự đăng ký, theo FR-01 | Trang đăng ký phải có form |
 | 2 | Mở Unit tiếp theo có cần đúng hết không? | Không cần, theo BR-01 | Sửa câu thông báo sau khi nộp |
 | 3 | Sau đăng nhập thật dùng trang học nào? | Dùng các trang Unit → Lesson → Hoạt động của bản mẫu, thay nguồn dữ liệu bằng API | Bỏ trang bài kiểm tra 3 câu mỗi Unit |
-| 4 | Phiên đăng nhập lưu thế nào? | Cookie có chữ ký, không thêm bảng | Đăng xuất chỉ xóa cookie trên máy đó; cookie bị lấy cắp vẫn dùng được đến khi hết hạn |
+| 4 | Phiên đăng nhập lưu thế nào? | Cookie có chữ ký, không thêm bảng | Đăng xuất và đổi mật khẩu hủy được phiên cũ (mục 1), trừ phiên đã đăng xuất trước khi backend khởi động lại |
 | 5 | Nhập sai mật khẩu nhiều lần? | Chỉ đếm vào `failed_login_count`, chưa khóa, vì chưa có cách mở khóa (TBD-04) | Chưa chống dò mật khẩu, cần xử lý trước khi công khai |
 | 6 | Duyệt công thức điểm và tiến độ (TBD-02, TBD-03)? | Như mục 7 | SRS còn ghi là đề xuất |
 | 7 | Review mở khi nào (TBD-01)? | Review 1/2/3/4 mở sau khi xong Unit 1–3/4–6/7–9/10–12, theo BR-07 | Không chặn Unit tiếp theo |
@@ -523,5 +536,5 @@ Tài khoản thật đã gọi các API ở mục 2 (mã nguồn: `frontend/src/
 - API 10 báo `ATTEMPT_SUBMITTED` thì frontend hiện nút "Xem kết quả đã nộp", nút này gọi lại API 11.
 - Nối và phân loại: mỗi mục là một câu `SINGLE_CHOICE` chung bộ `choices`. Frontend gộp thành một bảng khi `activity_type` là `MATCHING` hoặc `CLASSIFICATION` và các câu có `choices` giống hệt nhau.
 - Chỗ trống trong `prompt` viết bằng từ ba dấu `_` liền nhau. Số chỗ trống bằng số ô thì ô nhập nằm ngay trong câu; không bằng thì ô nằm dưới câu.
-- Frontend chưa biết giới hạn độ dài từng ô vì API 8 không trả `max_length`. Nhập quá dài thì API báo `INVALID_ANSWER`.
+- Ô nhập dừng ở `max_length` do API 8 trả, nên học sinh không gõ được quá giới hạn của API 10 và 11.
 - API chưa có chỗ lưu từ yêu thích, mục tiêu học và lời nhắc, nên tài khoản thật không có các mục này.

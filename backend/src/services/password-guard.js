@@ -58,12 +58,12 @@ function networkOf(ip) {
   return groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':');
 }
 
-function tooManyAttempts(waitMs) {
+function tooManyAttempts(waitMs, reason = 'Đã nhập sai mật khẩu nhiều lần') {
   const seconds = Math.ceil(waitMs / 1000);
   const wait = seconds >= 60 ? `${Math.ceil(seconds / 60)} phút` : `${seconds} giây`;
-  const err = new HttpError(429, 'TOO_MANY_ATTEMPTS', `Đã nhập sai mật khẩu nhiều lần. Em thử lại sau ${wait} nhé`);
+  const err = new HttpError(429, 'TOO_MANY_ATTEMPTS', `${reason}. Em thử lại sau ${wait} nhé`);
   err.retryAfter = seconds;
   return err;
 }
 
-module.exports = { guardPassword };
+module.exports = { guardPassword, networkOf, tooManyAttempts };

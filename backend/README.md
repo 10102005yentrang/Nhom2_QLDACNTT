@@ -35,7 +35,7 @@ Các quy tắc PM chưa duyệt nằm riêng trong `src/rules/`: `access.js` (m�
 
 ## Chống dò mật khẩu và TRUST_PROXY
 
-Đăng nhập và đổi mật khẩu sai 10 lần cho một tên ở một IP thì chờ 5 phút, 100 lần ở một IP thì chờ 15 phút (`src/services/password-guard.js`). Bộ đếm nằm trong bộ nhớ, tối đa 10.000 khóa mỗi loại: khởi động lại là mất, và chạy nhiều tiến trình backend thì mỗi tiến trình đếm riêng.
+Đăng nhập và đổi mật khẩu sai 10 lần cho một tên ở một IP thì chờ 5 phút, 100 lần ở một IP thì chờ 15 phút (`src/services/password-guard.js`). Bộ đếm nằm trong bộ nhớ, tối đa 10.000 khóa mỗi loại: khởi động lại là mất, và chạy nhiều tiến trình backend thì mỗi tiến trình đếm riêng. Đăng ký cũng bị giới hạn: 100 tài khoản một IP trong 15 phút rồi chờ 5 phút (`src/services/registration-guard.js`).
 
 `TRUST_PROXY` là số proxy của nhóm đứng trước backend, từ 0 đến 10, để backend lấy đúng IP học sinh từ header `X-Forwarded-For`:
 
@@ -56,6 +56,9 @@ Khi deploy:
 ## Tài liệu và chạy
 
 Định dạng request, response và mã lỗi: [API Contract](../docs/system-design/API_Contract.md). Phiên đăng nhập nằm trong cookie `e6_session` ký bằng `SESSION_SECRET`; production từ chối giá trị mẫu và giá trị dưới 32 ký tự.
+
+- Đổi mật khẩu làm mọi phiên cũ hết dùng được (`src/utils/session.js`). Đăng xuất hủy đúng phiên đó, nhưng danh sách hủy nằm trong bộ nhớ: khởi động lại, hoặc chạy nhiều tiến trình, thì cookie đã đăng xuất mà bị chép ra vẫn dùng được đến khi hết hạn.
+- `src/middleware/browser-security.js` đặt header bảo vệ và chặn request ghi từ trang web khác. Khi deploy, máy chủ phục vụ giao diện phải đặt cùng ba header.
 
 `db/schema.sql` tạo DB mới, `db/seed_dev.sql` tạo Unit/Lesson mẫu, `db/seed_dev_activities.sql` tạo hoạt động, từ vựng và mục "Now I can" mẫu, `db/migrations/001_content_codes.sql` dành riêng cho schema cũ. Xem [Content Contract](db/CONTENT_CONTRACT.md) và [Data Dictionary](../docs/system-design/DataDictionary.xlsx). Không mount migration vào init và không xóa volume có dữ liệu.
 

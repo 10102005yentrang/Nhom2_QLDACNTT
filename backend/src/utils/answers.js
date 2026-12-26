@@ -3,10 +3,9 @@
 //   SINGLE_CHOICE, TEXT: lưu nguyên chuỗi.
 //   MULTI_CHOICE: JSON mảng mã đã sắp xếp. MULTI_FIELD: JSON object, nguyên chữ học sinh gõ.
 const HttpError = require('./http-error');
-const { toInput } = require('./activity-content');
+const { textLimit, toInput } = require('./activity-content');
 const { isBlank, countChars, canonicalIds } = require('./text');
 
-const DEFAULT_MAX_LENGTH = 1000;
 const MAX_STORED_BYTES = 65535; // cột TEXT của given_value
 
 const CODEC_BY_TYPE = { MULTI_CHOICE: 'UNORDERED_ID_SET', MULTI_FIELD: 'NORMALIZED_FIELDS' };
@@ -22,9 +21,7 @@ function assertValid(condition) {
 function assertText(value, optionsJson) {
   // isWellFormed: surrogate lẻ không lưu được vào utf8mb4.
   assertValid(typeof value === 'string' && value.isWellFormed());
-  const declared = optionsJson?.input?.max_length;
-  const limit = Number.isInteger(declared) && declared > 0 ? declared : DEFAULT_MAX_LENGTH;
-  assertValid(isBlank(value) || countChars(value) <= limit);
+  assertValid(isBlank(value) || countChars(value) <= textLimit(optionsJson));
 }
 
 // Trả chuỗi để lưu, hoặc null khi chưa trả lời. Sai dạng thì ném lỗi.

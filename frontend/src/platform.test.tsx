@@ -364,6 +364,24 @@ describe('app đang chạy', () => {
     player.remove()
   })
 
+  it('bàn phím hiện lên che ô đang gõ thì cuộn ô vào chỗ nhìn thấy, ô đang hiện thì để yên', async () => {
+    const { connectApp } = await import('./platform')
+    await connectApp(quietRouter() as Json, () => {})
+    const field = document.body.appendChild(document.createElement('input'))
+    const scroll = vi.spyOn(field, 'scrollIntoView').mockImplementation(() => {})
+    const resizeAt = (top: number, bottom: number) => {
+      scroll.mockClear()
+      vi.spyOn(field, 'getBoundingClientRect').mockReturnValue({ top, bottom } as Json)
+      window.dispatchEvent(new Event('resize'))
+      return scroll.mock.calls.length > 0
+    }
+    vi.stubGlobal('innerHeight', 126) // chiều cao còn lại khi điện thoại xoay ngang và có bàn phím
+    expect(resizeAt(159, 203)).toBe(false) // không gõ vào ô này
+    field.focus()
+    expect([resizeAt(159, 203), resizeAt(-60, -16), resizeAt(41, 85)]).toEqual([true, true, false])
+    field.remove()
+  })
+
   it('mở app khi không tới được máy chủ: báo chưa kết nối, Thử lại thì vào học', async () => {
     const server = appServer()
     const answer = native.request.getMockImplementation()!

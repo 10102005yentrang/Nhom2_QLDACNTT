@@ -154,7 +154,7 @@ describe('kiểu câu hỏi (Q18)', () => {
       [t.make.textQuestion([canary('text-key'), canary('text-variant')]), { options_json: null, answers: [canary('text-key')] }],
       { activity_type: 'FILL_BLANK' }
     );
-    for (const { input } of questions) assert.deepEqual(input, { type: 'TEXT' });
+    for (const { input } of questions) assert.deepEqual(input, { type: 'TEXT', max_length: 1000 });
   });
 
   it('v2.2: SINGLE_CHOICE và TEXT', async () => {
@@ -163,7 +163,7 @@ describe('kiểu câu hỏi (Q18)', () => {
       t.make.textQuestion(canary('text-key'), { format: 'v2.2', input: { max_length: 100 } }),
     ]);
     assert.deepEqual(questions[0].input, { type: 'SINGLE_CHOICE', choices: CHOICES });
-    assert.deepEqual(questions[1].input, { type: 'TEXT' }, 'không trả max_length (Q38)');
+    assert.deepEqual(questions[1].input, { type: 'TEXT', max_length: 100 }, 'ô nhập phải dừng đúng chỗ API 10, 11 còn nhận');
   });
 
   it('v2.2: MULTI_CHOICE và MULTI_FIELD trả đúng type, chỉ id và label', async () => {

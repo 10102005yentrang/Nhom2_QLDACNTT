@@ -1,10 +1,13 @@
 // Tài khoản học sinh: đăng ký, đăng nhập, đọc thông tin.
+// Hàm trả { student, passwordHash }: student gửi được cho học sinh, passwordHash chỉ để gắn phiên
+// với mật khẩu (utils/session.js).
 const { pool } = require('../config/db');
 const HttpError = require('../utils/http-error');
 const { hashPassword, verifyPassword, DUMMY_HASH } = require('../utils/password');
 const { countChars } = require('../utils/text');
 const { assertNoErrors } = require('../utils/validation');
 const { guardPassword } = require('./password-guard');
+const { guardRegistration } = require('./registration-guard');
 
 // Chỉ nhận chữ không dấu: collation của DB coi "hau" và "hậu" là trùng nhau.
 const USERNAME_PATTERN = /^[a-z0-9_.]{3,32}$/;
@@ -59,15 +62,17 @@ function validateLogin(body) {
   return { username: normalizeUsername(body.username), password: body.password };
 }
 
-async function register(body) {
+// ip: địa chỉ của học sinh, dùng để chặn tạo tài khoản hàng loạt.
+async function register(body, ip) {
   const { fullName, username, password } = validateRegister(body);
+  guardRegistration(ip);
   const passwordHash = await hashPassword(password);
   try {
     const [result] = await pool.query(
       'INSERT INTO student (username, password_hash, full_name) VALUES (?, ?, ?)',
       [username, passwordHash, fullName],
     );
-    return { student_id: result.insertId, username, full_name: fullName };
+    return { student: { student_id: result.insertId, username, full_name: fullName }, passwordHash };
   } catch (err) {
     // Để UNIQUE của DB quyết định; SELECT trước vẫn lọt khi hai request đến cùng lúc.
     if (err.code === 'ER_DUP_ENTRY') {
@@ -80,14 +85,14 @@ async function register(body) {
 // ip: địa chỉ của học sinh, dùng để chống dò mật khẩu.
 async function login(body, ip) {
   const { username, password } = validateLogin(body);
-  const student = await guardPassword(ip, username, () => checkLogin(username, password));
-  if (!student) {
+  const account = await guardPassword(ip, username, () => checkLogin(username, password));
+  if (!account) {
     throw new HttpError(401, 'INVALID_CREDENTIALS', 'Tên đăng nhập hoặc mật khẩu không đúng');
   }
-  return student;
+  return account;
 }
 
-// Trả học sinh, hoặc null khi sai tên hay sai mật khẩu.
+// Trả null khi sai tên hay sai mật khẩu.
 async function checkLogin(username, password) {
   let row = null;
   if (USERNAME_PATTERN.test(username)) {
@@ -115,7 +120,7 @@ async function checkLogin(username, password) {
     'UPDATE student SET failed_login_count = 0, last_login_at = UTC_TIMESTAMP() WHERE student_id = ?',
     [row.student_id],
   );
-  return { student_id: row.student_id, username: row.username, full_name: row.full_name };
+  return toAccount(row);
 }
 
 function validatePasswordChange(body) {
@@ -133,25 +138,28 @@ function validatePasswordChange(body) {
   return { current, next };
 }
 
-// Phiên hiện tại và phiên trên máy khác vẫn dùng được: cookie không gắn với mật khẩu.
+// Trả giá trị băm mới. Mọi phiên đang có hết dùng được, kể cả phiên đang gọi: nơi gọi phải cấp
+// cookie mới cho máy này.
 async function changePassword(student, body, ip) {
   const { current, next } = validatePasswordChange(body);
-  const changed = await guardPassword(ip, student.username, async () => {
+  const newHash = await guardPassword(ip, student.username, async () => {
     const [[row]] = await pool.query(
       'SELECT password_hash FROM student WHERE student_id = ?',
       [student.student_id],
     );
     if (!row) throw unauthenticated();
-    if (!await verifyPassword(current, row.password_hash)) return false;
+    if (!await verifyPassword(current, row.password_hash)) return null;
+    const passwordHash = await hashPassword(next);
     // Hai request đổi cùng lúc: chỉ request còn thấy đúng mật khẩu cũ mới ghi được.
     const [result] = await pool.query(
       'UPDATE student SET password_hash = ? WHERE student_id = ? AND password_hash = ?',
-      [await hashPassword(next), student.student_id, row.password_hash],
+      [passwordHash, student.student_id, row.password_hash],
     );
-    return result.affectedRows === 1;
+    return result.affectedRows === 1 ? passwordHash : null;
   });
   // Không dùng 401: frontend sẽ hiểu là hết phiên.
-  if (!changed) throw new HttpError(400, 'WRONG_PASSWORD', 'Mật khẩu hiện tại không đúng');
+  if (!newHash) throw new HttpError(400, 'WRONG_PASSWORD', 'Mật khẩu hiện tại không đúng');
+  return newHash;
 }
 
 // Dùng chung cho mọi trường hợp cookie không còn ứng với một tài khoản.
@@ -170,10 +178,14 @@ async function lockStudent(db, studentId) {
 
 async function findStudent(studentId) {
   const [rows] = await pool.query(
-    'SELECT student_id, username, full_name FROM student WHERE student_id = ?',
+    'SELECT student_id, username, full_name, password_hash FROM student WHERE student_id = ?',
     [studentId],
   );
-  return rows[0] ?? null;
+  return rows[0] ? toAccount(rows[0]) : null;
+}
+
+function toAccount({ student_id, username, full_name, password_hash }) {
+  return { student: { student_id, username, full_name }, passwordHash: password_hash };
 }
 
 module.exports = {

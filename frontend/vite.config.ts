@@ -13,10 +13,6 @@ function androidApp(server: string): Plugin {
   return {
     name: 'android-app',
     enforce: 'pre',
-    // Không tải gì từ Google: app, cũng như trang web, hiện bằng font của máy.
-    transform(code, id) {
-      if (id.endsWith('/src/index.css')) return code.replace(/@import "https:[^"]*";/, '')
-    },
     // Trang báo khi WebView quá cũ, xem capacitor.config.ts.
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'cap-nhat.html', source: readFileSync('cap-nhat.html', 'utf8') })
@@ -34,6 +30,9 @@ function androidApp(server: string): Plugin {
   }
 }
 
+// Cùng bộ header với backend (middleware/browser-security.js). Máy chủ web khi triển khai cũng phải đặt.
+const securityHeaders = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' }
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', ['API_', 'DEV_'])
   const api = env.API_TARGET || 'http://127.0.0.1:4000'
@@ -48,9 +47,11 @@ export default defineConfig(({ mode }) => {
       host: env.DEV_HOST || '127.0.0.1',
       port: 5173,
       strictPort: true,
+      headers: securityHeaders,
       // xfwd: gửi IP của trình duyệt cho backend (X-Forwarded-For) để chống dò mật khẩu.
       proxy: { '/api': { target: api, changeOrigin: true, xfwd: true } },
     },
+    preview: { headers: securityHeaders },
     test: { environment: 'jsdom', testTimeout: 20_000 },
   }
 })

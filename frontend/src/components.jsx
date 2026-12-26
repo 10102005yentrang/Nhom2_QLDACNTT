@@ -24,9 +24,9 @@ export function InputField({ label, icon: Icon, id, trailing, error, 'aria-descr
 }
 
 export function Brand({ to = '/', onClick }) {
-  return <Link to={to} className="brand" aria-label="English 6 – Learn & Grow, Trang chủ" onClick={onClick}>
+  return <Link to={to} className="brand" aria-label="English 6 Learn & Grow, Trang chủ" onClick={onClick}>
     <span className="brand-mark"><BookOpen size={24} strokeWidth={1.65} aria-hidden="true" /></span>
-    <span className="brand-copy"><strong>English 6</strong><small>Learn &amp; Grow</small></span>
+    <span className="brand-copy"><strong>English 6</strong> <small>Learn &amp; Grow</small></span>
   </Link>
 }
 

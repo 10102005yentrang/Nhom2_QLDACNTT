@@ -35,7 +35,7 @@ File ra ở `android/app/build/outputs/apk/release/`, chưa ký nên chưa cài 
 |---|---|
 | Gọi API, địa chỉ hình và âm thanh, nút Back, dừng âm thanh và lưu nháp khi rời app, lời riêng cho app | `src/platform.js` |
 | Chừa thanh trạng thái, tai thỏ; khác biệt giao diện so với web | `src/app.css` |
-| CSP, bỏ font Google (chỉ khi `--mode app`) | `vite.config.ts` |
+| CSP (chỉ khi `--mode app`) | `vite.config.ts` |
 | Địa chỉ máy chủ | `app-server.js` |
 | Tên app, màn hình chờ, thanh trạng thái, bản WebView thấp nhất | `capacitor.config.ts` |
 | Trang báo khi WebView của máy quá cũ | `cap-nhat.html` |

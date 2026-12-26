@@ -15,8 +15,8 @@ export function LiveFrame({ Shell }) {
   const items = useMemo(() => [{ label: 'Không gian học tập', to: dashboardPath }, ...crumbs], [crumbs])
   return <CrumbContext value={setCrumbs}>
     <Shell breadcrumb={<Breadcrumb items={items} />} actions={
-      <Link className="profile-link" to="/tai-khoan" aria-label={`Tài khoản của ${session.name}`}>
-        <Avatar /><span><strong>{session.name}</strong><small>Học sinh lớp 6</small></span>
+      <Link className="profile-link" to="/tai-khoan" aria-label={`Tài khoản của ${session.name} Học sinh lớp 6`}>
+        <Avatar /><span><strong>{session.name}</strong> <small>Học sinh lớp 6</small></span>
         <ChevronDown size={15} className="profile-chevron" aria-hidden="true" />
       </Link>}
       notice={switched && <div className="page-notice"><Alert type="error"><span>Máy này vừa đăng nhập tài khoản khác. Trang đã chuyển sang tài khoản của <strong>{session.name}</strong>. Không phải em thì em đăng xuất nhé.</span>

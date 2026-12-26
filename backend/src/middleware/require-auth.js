@@ -1,7 +1,7 @@
 // Chặn request chưa đăng nhập; gắn học sinh vào req.student.
 // Route luôn lấy student_id từ đây, không nhận từ request.
 const HttpError = require('../utils/http-error');
-const { readSession } = require('../utils/session');
+const { readSession, isCurrentPassword } = require('../utils/session');
 const { findStudent, unauthenticated } = require('../services/account');
 
 // Các tab của một trình duyệt dùng chung cookie. Tab đang mở của em A mà tab khác đã đăng nhập
@@ -15,11 +15,12 @@ function assertSameStudent(req, studentId) {
 }
 
 async function loadStudent(req) {
-  const studentId = readSession(req);
-  // Cookie còn hạn nhưng tài khoản có thể không còn (vd. DB dev được tạo lại).
-  const student = studentId === null ? null : await findStudent(studentId);
-  if (!student) throw unauthenticated();
-  return student;
+  const session = readSession(req);
+  if (!session) throw unauthenticated();
+  // Cookie còn hạn nhưng tài khoản có thể không còn (vd. DB dev được tạo lại), hoặc đã đổi mật khẩu.
+  const account = await findStudent(session.studentId);
+  if (!account || !isCurrentPassword(session, account.passwordHash)) throw unauthenticated();
+  return account.student;
 }
 
 async function requireAuth(req, res, next) {

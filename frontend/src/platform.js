@@ -37,7 +37,8 @@ async function nativeFetch(path, { method, headers, body, signal }) {
   }
 }
 
-// Gọi một lần khi giao diện đã hiện: tắt màn hình chờ, nối nút Back, dừng âm thanh và lưu nháp khi xuống nền.
+// Gọi một lần khi giao diện đã hiện: tắt màn hình chờ, nối nút Back, dừng âm thanh và lưu nháp khi xuống nền,
+// giữ ô đang gõ trên bàn phím.
 export async function connectApp(router, stopPlayback) {
   if (!isApp) return
   const [{ App }, { SplashScreen }] = await Promise.all([import('@capacitor/app'), import('@capacitor/splash-screen')])
@@ -51,6 +52,15 @@ export async function connectApp(router, stopPlayback) {
   // draft-registry cũng lưu ở visibilitychange: phần đã gửi hoặc đang gửi thì không gửi lại.
   App.addListener('pause', () => { flushDrafts(); stopAudio() })
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stopAudio() })
+  window.addEventListener('resize', showTypingField)
+}
+
+// Bàn phím làm trang thấp lại. WebView thường tự cuộn tới ô đang gõ nhưng có lần bỏ sót, để ô nằm dưới bàn phím.
+function showTypingField() {
+  const field = document.activeElement
+  if (!field?.matches('input, textarea')) return
+  const { top, bottom } = field.getBoundingClientRect()
+  if (top > window.innerHeight - 40 || bottom < 40) field.scrollIntoView({ block: 'nearest' }) // 40: đủ thấy một dòng chữ
 }
 
 function goBack(router, App) {

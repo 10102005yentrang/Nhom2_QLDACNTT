@@ -95,8 +95,9 @@ Với tài khoản thật, `:unitId`, `:lessonId`, `hoat-dong` và `:attemptId` 
 
 ## Quy tắc
 1. Frontend không tự quyết quyền và không tự chấm bài của tài khoản thật. Khóa Unit, điểm, đúng/sai, tiến độ đều lấy từ API.
-2. Không lưu token hay mật khẩu trong `localStorage`; phiên là cookie `HttpOnly`, JavaScript không đọc được.
-3. Không ghi cứng ID, tên Unit hay số Unit. Không hiện mã nội bộ (`U01`, `AUTO`, `DONE`) cho học sinh.
-4. Loại nội dung hoặc `activity_type` mới vẫn hiện được: vẽ phần chữ, và vẽ ô trả lời theo `input.type`.
-5. Nút cao tối thiểu 44 px, chữ từ 14 px, dùng được ở màn hình 360 px và bằng bàn phím; chữ tiếng Anh gắn `lang="en"`.
-6. Lời trên giao diện dành cho học sinh lớp 6: tiếng Việt, ngắn, không dùng từ kỹ thuật.
+2. Không tải font, ảnh hay mã từ máy chủ khác: địa chỉ IP của học sinh không được gửi cho bên thứ ba.
+3. Không lưu token hay mật khẩu trong `localStorage`; phiên là cookie `HttpOnly`, JavaScript không đọc được.
+4. Không ghi cứng ID, tên Unit hay số Unit. Không hiện mã nội bộ (`U01`, `AUTO`, `DONE`) cho học sinh.
+5. Loại nội dung hoặc `activity_type` mới vẫn hiện được: vẽ phần chữ, và vẽ ô trả lời theo `input.type`.
+6. Nút cao tối thiểu 44 px, chữ từ 14 px, dùng được ở màn hình 360 px và bằng bàn phím; chữ tiếng Anh gắn `lang="en"`.
+7. Lời trên giao diện dành cho học sinh lớp 6: tiếng Việt, ngắn, không dùng từ kỹ thuật.

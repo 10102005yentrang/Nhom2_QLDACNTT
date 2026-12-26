@@ -17,6 +17,9 @@ const wordTypes = { n: 'danh từ', v: 'động từ', adj: 'tính từ', adv: '
   'n (plural)': 'danh từ số nhiều', V2: 'dạng quá khứ', V3: 'dạng phân từ' }
 export const wordTypeName = code => code.split(/[,/]/).map(part => wordTypes[part.trim().replace(/\.$/, '')] ?? part.trim()).join(', ')
 
+// Review có tiêu đề trùng tên ("Review 1") thì chỉ hiện một lần.
+const optionName = unit => unitName(unit) === unit.title ? unit.title : `${unitName(unit)} – ${unit.title}`
+
 export function LiveVocabulary() {
   const units = useApi('/api/units')
   const crumbs = [{ label: 'Từ vựng' }]
@@ -48,7 +51,7 @@ function WordSearch({ units }) {
     <div className="library-controls surface"><div className="field-row">
       <InputField id="word-query" label="Tìm từ" icon={Search} type="search" placeholder="Gõ từ hoặc nghĩa, có dấu hay không đều được" maxLength={100} value={query} autoCapitalize="none" onChange={event => setQuery(event.target.value)} />
       <SelectField id="word-unit" label="Unit" value={unit ? selected : 'all'} onChange={event => setParams({ unit: event.target.value }, { replace: true })}>
-        <option value="all">Tất cả Unit đã mở</option>{units.map(item => <option key={item.unit_id} value={item.unit_id}>{unitName(item)} – {item.title}</option>)}
+        <option value="all">Tất cả Unit đã mở</option>{units.map(item => <option key={item.unit_id} value={item.unit_id}>{optionName(item)}</option>)}
       </SelectField>
     </div></div>
     <div className="library-results-heading"><h2>{settled ? 'Kết quả tìm' : 'Danh sách từ'}</h2>

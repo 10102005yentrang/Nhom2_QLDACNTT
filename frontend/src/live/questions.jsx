@@ -79,7 +79,7 @@ function BlankQuestion({ question, number, value, disabled, promptId, onChange }
     // Chỗ viết cả câu thì xuống dòng khi chữ dài, để em đọc lại được hết câu.
     const long = single && (!inline || alone(index))
     const Box = long ? 'textarea' : 'input'
-    return <Box {...(long ? { rows: Math.max(1, Math.ceil(textOf(field).length / 34)) } : { type: 'text' })} lang="en" value={textOf(field)} disabled={disabled} maxLength={1000}
+    return <Box {...(long ? { rows: Math.max(1, Math.ceil(textOf(field).length / 34)) } : { type: 'text' })} lang="en" value={textOf(field)} disabled={disabled} maxLength={input.max_length}
       onChange={event => change(field, event.target.value.replace(/\n/g, ' '))} aria-label={['Câu', number, field.label && `ô ${field.label}`].filter(Boolean).join(' ')}
       aria-describedby={promptId} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} style={styleOf(field, index)} />
   }

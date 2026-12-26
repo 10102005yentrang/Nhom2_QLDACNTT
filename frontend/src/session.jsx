@@ -53,8 +53,9 @@ export function DemoSessionProvider({ children }) {
 
   useEffect(() => {
     if (status !== 'checking') return
-    // Học sinh có thể đã bấm dùng tài khoản mẫu trong lúc chờ: khi đó bỏ qua câu trả lời.
-    const settle = next => setState(current => current.status === 'checking' ? { ...next, switched: current.switched } : current)
+    // Bỏ qua câu trả lời đến trễ: học sinh đã bấm dùng tài khoản mẫu trong lúc chờ, hoặc đã hỏi lại lần khác.
+    let latest = true
+    const settle = next => setState(current => latest && current.status === 'checking' ? { ...next, switched: current.switched } : current)
     api.get('/api/auth/me').then(
       student => {
         forgetDrafts(student.student_id)
@@ -62,6 +63,7 @@ export function DemoSessionProvider({ children }) {
       },
       error => settle({ status: error.status === 401 ? 'ready' : 'offline', session: null }),
     )
+    return () => { latest = false }
   }, [status])
 
   // Quay lại tab hay cửa sổ, hoặc bấm Back về trang trình duyệt còn giữ: phiên có thể đã hết, hoặc máy
